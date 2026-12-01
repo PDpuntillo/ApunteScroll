@@ -13,6 +13,8 @@ import com.apuntescroll.datos.bd.Seccion
 import com.apuntescroll.datos.bd.Tarjeta
 import com.apuntescroll.dominio.ArmadorTarjetas
 import com.apuntescroll.dominio.DocumentoArmado
+import com.apuntescroll.dominio.GeneradorPreguntas
+import com.apuntescroll.dominio.TipoPregunta
 import com.apuntescroll.dominio.PaginaExtraida
 import com.google.mlkit.common.MlKitException
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
@@ -194,16 +196,34 @@ class ProcesadorDocumentos(
     /**
      * Rearma los PDFs listos cuyas tarjetas salieron de una versión anterior de [ArmadorTarjetas],
      * con el texto de las páginas ya guardado (no se vuelve a leer el PDF). Las tarjetas cuyo texto
-     * no cambió conservan su id y su progreso. Se llama una vez al abrir la app; si se corta, se
-     * retoma la próxima.
+     * no cambió conservan su id y su progreso. Después regenera las preguntas automáticas de los
+     * PDFs que las tienen de una versión anterior de [GeneradorPreguntas] (o que no las tienen:
+     * los procesados antes de F4). Se llama una vez al abrir la app; si se corta, se retoma la
+     * próxima.
      */
     suspend fun rearmarDesactualizados() {
         try {
             val ids = bd.documentos().armadosAntesDe(ArmadorTarjetas.VERSION)
             if (ids.isNotEmpty()) Log.i(TAG, "Rearmando ${ids.size} PDF con el armado ${ArmadorTarjetas.VERSION}")
             ids.forEach { rearmar(it) }
+            bd.documentos().preguntasAntesDe(GeneradorPreguntas.VERSION).forEach { regenerarPreguntas(it) }
         } finally {
             _rearmando.value = false
+        }
+    }
+
+    /** Las preguntas automáticas de un PDF ya armado, con el generador actual. */
+    private suspend fun regenerarPreguntas(id: Long) {
+        try {
+            bd.withTransaction {
+                if (bd.documentos().obtener(id)?.estado != EstadoDocumento.LISTO) return@withTransaction
+                val tarjetas = bd.tarjetas().deDocumento(id)
+                actualizarPreguntas(id, tarjetas, tarjetas.associate { it.id to it.texto })
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "No se pudieron generar las preguntas del PDF $id", e)
         }
     }
 
@@ -242,12 +262,18 @@ class ProcesadorDocumentos(
 
     /**
      * Reemplaza las secciones y tarjetas del documento. Se llama dentro de una transacción. Las
-     * secciones y tarjetas que no cambiaron conservan su id (y las tarjetas, su progreso).
+     * secciones y tarjetas que no cambiaron conservan su id (y las tarjetas, su progreso), y con
+     * eso sus preguntas manuales; las de tarjetas que desaparecen quedan sin tarjeta, con la
+     * respuesta escrita. Las automáticas se regeneran ([actualizarPreguntas]).
      */
     private suspend fun guardarArmado(documentoId: Long, armado: Armado) {
         val secciones = bd.tarjetas().seccionesDe(documentoId)
-        val progreso = ProgresoPrevio(bd.tarjetas().deDocumento(documentoId), secciones.associate { it.id to it.orden })
+        val previas = bd.tarjetas().deDocumento(documentoId)
+        val progreso = ProgresoPrevio(previas, secciones.associate { it.id to it.orden })
         val seccionesPrevias = SeccionesPrevias(secciones)
+        val insertadas = mutableListOf<Tarjeta>()
+        // Las tarjetas se borran en cascada con sus secciones. Las preguntas no cuelgan de ellas con
+        // una clave foránea (ver Pregunta): se acomodan después, en actualizarPreguntas.
         bd.tarjetas().borrarArmado(documentoId)
         armado.documento.secciones.forEachIndexed { i, seccion ->
             val seccionId = bd.tarjetas().insertarSeccion(
@@ -259,22 +285,45 @@ class ProcesadorDocumentos(
                     paginaInicio = seccion.paginaInicio,
                 ),
             )
-            bd.tarjetas().insertarTarjetas(
-                seccion.tarjetas.mapIndexed { j, tarjeta ->
-                    progreso.pasarA(
-                        Tarjeta(
-                            documentoId = documentoId,
-                            seccionId = seccionId,
-                            orden = j,
-                            texto = tarjeta.texto,
-                            pagina = tarjeta.pagina,
-                            origen = armado.origenes[tarjeta.pagina] ?: OrigenTexto.TEXTO,
-                        ),
-                    )
-                },
-            )
+            val tarjetas = seccion.tarjetas.mapIndexed { j, tarjeta ->
+                progreso.pasarA(
+                    Tarjeta(
+                        documentoId = documentoId,
+                        seccionId = seccionId,
+                        orden = j,
+                        texto = tarjeta.texto,
+                        pagina = tarjeta.pagina,
+                        origen = armado.origenes[tarjeta.pagina] ?: OrigenTexto.TEXTO,
+                    ),
+                )
+            }
+            val ids = bd.tarjetas().insertarTarjetas(tarjetas)
+            tarjetas.zip(ids) { t, id -> insertadas += t.copy(id = id) }
         }
+        actualizarPreguntas(documentoId, insertadas, previas.associate { it.id to it.texto })
         bd.documentos().fijarArmado(documentoId, ArmadorTarjetas.VERSION, armado.largo)
+    }
+
+    /**
+     * Acomoda las preguntas del documento a sus [tarjetas] actuales (dentro de una transacción):
+     * las manuales de tarjetas que ya no están quedan sueltas con la respuesta escrita
+     * ([textoPrevio]: id → texto de las tarjetas de antes), y las automáticas se regeneran
+     * conservando el repaso de las que no cambiaron (PreguntasPrevias).
+     */
+    private suspend fun actualizarPreguntas(documentoId: Long, tarjetas: List<Tarjeta>, textoPrevio: Map<Long, String>) {
+        val preguntas = bd.preguntas().deDocumento(documentoId)
+        val vigentes = tarjetas.map { it.id }.toSet()
+        val sueltas = PreguntasPrevias.reubicarManuales(preguntas.filter { it.tipo == TipoPregunta.MANUAL }, vigentes, textoPrevio)
+        val fusion = PreguntasPrevias.fusionarAutomaticas(
+            previas = preguntas,
+            generadas = GeneradorPreguntas.generar(tarjetas.map { it.id to it.texto }),
+            documentoId = documentoId,
+            ahora = System.currentTimeMillis(),
+        )
+        if (sueltas.isNotEmpty() || fusion.actualizar.isNotEmpty()) bd.preguntas().actualizarTodas(sueltas + fusion.actualizar)
+        fusion.borrar.chunked(TANDA_SQL).forEach { bd.preguntas().borrar(it) }
+        if (fusion.insertar.isNotEmpty()) bd.preguntas().insertarTodas(fusion.insertar)
+        bd.documentos().fijarVersionPreguntas(documentoId, GeneradorPreguntas.VERSION)
     }
 
     private class Armado(val documento: DocumentoArmado, val largo: Int, val origenes: Map<Int, OrigenTexto>)
@@ -299,17 +348,20 @@ class ProcesadorDocumentos(
 
         /** La primera descarga del modelo de OCR puede tardar: se reintenta más veces. */
         const val MAX_INTENTOS_OCR = 8
+
+        /** SQLite (en Android 8) no acepta más de 999 valores en un IN. */
+        const val TANDA_SQL = 500
     }
 }
 
 /**
- * Progreso de las tarjetas de un armado anterior (lo sé, vistas, guardadas). Al rearmar, cada
+ * Progreso de las tarjetas de un armado anterior (repaso, vistas, guardadas). Al rearmar, cada
  * tarjeta nueva toma el id y el progreso de una tarjeta anterior con el mismo texto; las que
  * cambiaron empiezan de cero, con un id nuevo. Con textos repetidos se emparejan en orden.
  *
- * Conservar el id hace que el feed y el hilo sigan encontrando la tarjeta. Ojo para F4: las
- * tarjetas viejas se borran antes de insertar las nuevas, así que lo que dependa de ellas con
- * borrado en cascada (por ejemplo, preguntas) se borra igual; habrá que pasarlo aparte.
+ * Conservar el id hace que el feed, el hilo y las preguntas manuales (que guardan el id de su
+ * tarjeta sin clave foránea, ver Pregunta) sigan encontrando la tarjeta. Las tarjetas viejas se
+ * borran antes de insertar las nuevas: lo que colgara de ellas con borrado en cascada se perdería.
  */
 internal class ProgresoPrevio(
     previas: List<Tarjeta>,

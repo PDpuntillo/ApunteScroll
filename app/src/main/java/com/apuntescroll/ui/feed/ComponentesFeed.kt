@@ -1,5 +1,6 @@
 package com.apuntescroll.ui.feed
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +62,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.apuntescroll.BuildConfig
 import com.apuntescroll.R
+import com.apuntescroll.dominio.EstadoRepaso
 import com.apuntescroll.feed.FiltroFeed
 import com.apuntescroll.feed.TarjetaFeed
 import com.apuntescroll.ui.componentes.AvatarMateria
@@ -133,6 +139,47 @@ fun BotonLoSe(sabida: Boolean, alTocar: () -> Unit, conTexto: Boolean = true) {
                 color = if (sabida) colorLoSe() else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/**
+ * Solo debug: la caja y cuándo vuelve la tarjeta o pregunta (lo tocado en esta sesión, o como
+ * estaba al armar el feed), para probar el repaso en el teléfono con el reloj adelantado. En
+ * release BuildConfig.DEBUG es constante y R8 lo saca.
+ */
+@Composable
+fun EtiquetaRepasoDepuracion(repaso: EstadoRepaso, nueva: Boolean, modifier: Modifier = Modifier) {
+    if (!BuildConfig.DEBUG) return
+    val texto = if (nueva) {
+        stringResource(R.string.debug_repaso_nueva)
+    } else {
+        stringResource(R.string.debug_repaso, repaso.caja, repaso.proximoRepaso?.let { DateFormat.format("dd/MM HH:mm", it).toString() } ?: "—")
+    }
+    Text(texto, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, modifier = modifier)
+}
+
+/** 💬 Crear una pregunta sobre la tarjeta (F4). */
+@Composable
+fun BotonPregunta(alTocar: () -> Unit) {
+    IconButton(onClick = alTocar) {
+        Icon(
+            painterResource(R.drawable.ic_pregunta),
+            contentDescription = stringResource(R.string.feed_crear_pregunta),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** 🔁 Repasar pronto (F4): marcada, se pinta con el color principal. Otra vez: deshace. */
+@Composable
+fun BotonRepasar(activo: Boolean, alTocar: () -> Unit) {
+    val estado = stringResource(if (activo) R.string.feed_estado_repasar else R.string.feed_estado_no_sabida)
+    IconButton(onClick = alTocar, modifier = Modifier.semantics { stateDescription = estado }) {
+        Icon(
+            painterResource(R.drawable.ic_repasar),
+            contentDescription = stringResource(R.string.feed_repasar_pronto),
+            tint = if (activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -215,7 +262,7 @@ private fun MostrarElegido(fila: LazyListState, materias: List<MateriaFiltro>, f
 
 /**
  * Historias del Carrusel: un círculo por materia (con anillo de color si le quedan tarjetas
- * nuevas), más "Todas" y "Guardadas". Tocar una filtra el feed.
+ * nuevas o repasos pendientes), más "Todas" y "Guardadas". Tocar una filtra el feed.
  */
 @Composable
 fun FilaHistorias(
@@ -236,7 +283,7 @@ fun FilaHistorias(
             Historia(
                 etiqueta = stringResource(R.string.feed_filtro_todas),
                 elegida = filtro == FiltroFeed.Todas,
-                conAnillo = materias.any { it.nuevas > 0 },
+                conAnillo = materias.any { it.conPendientes },
                 alTocar = { alElegir(FiltroFeed.Todas) },
             ) {
                 Box(Modifier.size(60.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
@@ -248,7 +295,8 @@ fun FilaHistorias(
             Historia(
                 etiqueta = m.nombre,
                 elegida = filtro == FiltroFeed.DeMateria(m.id),
-                conAnillo = m.nuevas > 0,
+                conAnillo = m.conPendientes,
+                descripcionAnillo = if (m.nuevas > 0) R.string.feed_historia_con_nuevas else R.string.feed_historia_con_repasos,
                 // El tono del otro tema: contrasta con el círculo de la materia y con el fondo.
                 colorAnillo = m.color.colores(oscuro = !isSystemInDarkTheme()).fondo,
                 alTocar = { alElegir(FiltroFeed.DeMateria(m.id)) },
@@ -280,16 +328,17 @@ private fun Historia(
     conAnillo: Boolean,
     alTocar: () -> Unit,
     colorAnillo: Color = MaterialTheme.colorScheme.tertiary,
+    descripcionAnillo: Int = R.string.feed_historia_con_nuevas,
     contenido: @Composable () -> Unit,
 ) {
     // Dos cosas distintas, que se pueden dar juntas: el anillo de color dice que hay tarjetas
-    // nuevas; la elegida lleva una marca con un tilde y la etiqueta en negrita.
+    // nuevas o repasos pendientes; la elegida lleva una marca con un tilde y la etiqueta en negrita.
     val anillo = if (conAnillo) {
         BorderStroke(3.dp, colorAnillo)
     } else {
         BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     }
-    val descripcion = if (conAnillo) stringResource(R.string.feed_historia_con_nuevas, etiqueta) else etiqueta
+    val descripcion = if (conAnillo) stringResource(descripcionAnillo, etiqueta) else etiqueta
     Column(
         modifier = Modifier
             .width(72.dp)
@@ -343,17 +392,19 @@ private fun Historia(
 }
 
 /**
- * Fin del feed. [vacio] es true si para este filtro no quedaba nada (todo se sabe), y false si se
- * llegó al final después de scrollear.
+ * Fin del feed: "Estás al día" con la opción de seguir con el repaso libre (PLAN.md, sección 5).
+ * [vacio] es true si para este filtro no quedaba nada, y false si se llegó al final después de
+ * scrollear. En Guardadas y al terminar el repaso libre dice otra cosa.
  */
 @Composable
 fun EstasAlDia(
     vacio: Boolean,
     filtro: FiltroFeed,
-    alVolverAEmpezar: () -> Unit,
-    alVerTodas: () -> Unit,
+    repasoLibre: Boolean,
+    acciones: AccionesFeed,
     modifier: Modifier = Modifier,
 ) {
+    val guardadas = filtro == FiltroFeed.Guardadas
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -368,16 +419,24 @@ fun EstasAlDia(
         ) {
             Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
         }
-        val guardadas = filtro == FiltroFeed.Guardadas
         Text(
-            stringResource(if (guardadas) R.string.feed_fin_guardadas_titulo else R.string.feed_al_dia_titulo),
+            stringResource(
+                when {
+                    guardadas -> R.string.feed_fin_guardadas_titulo
+                    repasoLibre -> R.string.feed_repaso_libre_fin_titulo
+                    else -> R.string.feed_al_dia_titulo
+                },
+            ),
             style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 16.dp),
         )
         Text(
             stringResource(
                 when {
                     guardadas -> R.string.feed_fin_guardadas
+                    repasoLibre && vacio -> R.string.feed_repaso_libre_vacio
+                    repasoLibre -> R.string.feed_repaso_libre_fin
                     vacio -> R.string.feed_al_dia_sin_pendientes
                     else -> R.string.feed_al_dia_fin
                 },
@@ -388,14 +447,59 @@ fun EstasAlDia(
             modifier = Modifier.padding(top = 8.dp),
         )
         when {
-            // "Empezar de nuevo" vuelve a mostrar las vistas que todavía no se saben: si no queda
-            // ninguna no hace nada. Con un filtro, se ofrece ver todas las materias.
-            !vacio && !guardadas -> FilledTonalButton(onClick = alVolverAEmpezar, modifier = Modifier.padding(top = 16.dp)) {
-                Text(stringResource(R.string.feed_volver_a_empezar))
+            guardadas -> Unit
+            repasoLibre -> FilledTonalButton(onClick = acciones.alSalirRepasoLibre, modifier = Modifier.padding(top = 16.dp)) {
+                Text(stringResource(R.string.feed_repaso_libre_volver))
             }
-            filtro != FiltroFeed.Todas -> FilledTonalButton(onClick = alVerTodas, modifier = Modifier.padding(top = 16.dp)) {
+            else -> {
+                FilledTonalButton(onClick = acciones.alRepasoLibre, modifier = Modifier.padding(top = 16.dp)) {
+                    Icon(painterResource(R.drawable.ic_repaso_libre), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.feed_repaso_libre), modifier = Modifier.padding(start = 8.dp))
+                }
+                Text(
+                    stringResource(R.string.feed_repaso_libre_explicacion),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                // "Actualizar" vuelve a leer la base: trae lo que se pasó de largo sin llegar a verse.
+                if (!vacio) {
+                    TextButton(onClick = acciones.alVolverAEmpezar, modifier = Modifier.padding(top = 8.dp)) {
+                        Text(stringResource(R.string.feed_actualizar))
+                    }
+                }
+            }
+        }
+        if (filtro != FiltroFeed.Todas) {
+            TextButton(onClick = { acciones.alFiltrar(FiltroFeed.Todas) }, modifier = Modifier.padding(top = 4.dp)) {
                 Text(stringResource(R.string.feed_ver_todas))
             }
+        }
+    }
+}
+
+/** Arriba del feed durante el repaso libre: qué es y cómo salir. */
+@Composable
+fun AvisoRepasoLibre(alSalir: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_repaso_libre), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text(
+                    stringResource(R.string.feed_repaso_libre),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    stringResource(R.string.feed_repaso_libre_explicacion),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            Spacer(Modifier.size(8.dp))
+            TextButton(onClick = alSalir) { Text(stringResource(R.string.feed_repaso_libre_salir)) }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.apuntescroll.ui.feed
 
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.apuntescroll.R
 import com.apuntescroll.feed.FiltroFeed
 import com.apuntescroll.feed.PielFeed
+import com.apuntescroll.feed.TarjetaFeed
 import com.apuntescroll.ui.componentes.PantallaBase
 import com.apuntescroll.ui.pantallas.EstadoVacio
 import kotlinx.coroutines.launch
@@ -131,11 +135,14 @@ fun ContenidoFeed(
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val marcas by viewModel.marcas.collectAsStateWithLifecycle()
+    val marcasPreguntas by viewModel.marcasPreguntas.collectAsStateWithLifecycle()
     val piel by viewModel.piel.collectAsStateWithLifecycle()
+    DialogosPregunta(viewModel)
 
-    // Al cambiar de filtro o de piel, empezar desde arriba. Solo cuando cambian: al volver del
-    // hilo, de otra pestaña o al rotar, la lista queda donde estaba.
-    val vista = "${claveFiltro(estado.filtro)}|$piel"
+    // Al cambiar de filtro, de piel o al entrar y salir del repaso libre, empezar desde arriba.
+    // Solo cuando cambian: al volver del hilo, de otra pestaña o al rotar, la lista queda donde
+    // estaba.
+    val vista = "${claveFiltro(estado.filtro)}|$piel|${estado.repasoLibre}"
     var vistaAnterior by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(vista) {
         if (vistaAnterior != null && vistaAnterior != vista) lista.scrollToItem(0)
@@ -161,8 +168,8 @@ fun ContenidoFeed(
         ) {
             val resto = sinMargenArriba(margenes)
             when (piel) {
-                PielFeed.HILO -> FeedHilo(estado, marcas, resto, lista, acciones, cabecera, pie)
-                PielFeed.CARRUSEL -> FeedCarrusel(estado, marcas, resto, lista, acciones, cabecera, pie)
+                PielFeed.HILO -> FeedHilo(estado, marcas, marcasPreguntas, resto, lista, acciones, cabecera, pie)
+                PielFeed.CARRUSEL -> FeedCarrusel(estado, marcas, marcasPreguntas, resto, lista, acciones, cabecera, pie)
             }
         }
         return
@@ -202,22 +209,51 @@ fun rememberAccionesFeed(
     alAbrirHilo: (seccionId: Long, tarjetaId: Long) -> Unit,
 ): AccionesFeed {
     val alcance = rememberCoroutineScope()
+    val context = LocalContext.current.applicationContext
     return remember(viewModel) {
-        AccionesFeed(
-            alLoSe = viewModel::alternarSabida,
-            alLoSeTarjeta = viewModel::marcarSabida,
-            alGuardar = viewModel::alternarGuardada,
-            alVer = viewModel::vista,
+        accionesFeed(
+            viewModel,
+            context,
             alAbrirHilo = { t -> alAbrirHilo(t.seccionId, t.id) },
             alFiltrar = viewModel::elegirFiltro,
             alVolverAEmpezar = {
                 viewModel.recargar()
                 alcance.launch { lista.scrollToItem(0) }
             },
-            alLeer = if (viewModel.cuentaLecturas) viewModel::leida else null,
         )
     }
 }
+
+/**
+ * Las acciones de las publicaciones, que van todas al [viewModel]. El hilo completo (que no filtra
+ * ni actualiza) pasa funciones vacías en [alAbrirHilo], [alFiltrar] y [alVolverAEmpezar].
+ */
+fun accionesFeed(
+    viewModel: FeedViewModel,
+    context: Context,
+    alAbrirHilo: (TarjetaFeed) -> Unit,
+    alFiltrar: (com.apuntescroll.feed.FiltroFeed) -> Unit,
+    alVolverAEmpezar: () -> Unit,
+): AccionesFeed = AccionesFeed(
+    alLoSe = viewModel::alternarSabida,
+    alLoSeTarjeta = viewModel::marcarSabida,
+    alGuardar = viewModel::alternarGuardada,
+    alVer = viewModel::vista,
+    alAbrirHilo = alAbrirHilo,
+    alFiltrar = alFiltrar,
+    alVolverAEmpezar = alVolverAEmpezar,
+    alLeer = if (viewModel.cuentaLecturas) viewModel::leida else null,
+    alRepasarPronto = { t, clave ->
+        if (viewModel.repasarPronto(t, clave)) Toast.makeText(context, R.string.feed_repasar_toast, Toast.LENGTH_SHORT).show()
+    },
+    alCrearPregunta = viewModel::nuevaPregunta,
+    alRevelar = viewModel::revelar,
+    alResponder = viewModel::responder,
+    alEditarPregunta = viewModel::editarPregunta,
+    alBorrarPregunta = viewModel::pedirBorrarPregunta,
+    alRepasoLibre = viewModel::empezarRepasoLibre,
+    alSalirRepasoLibre = viewModel::salirRepasoLibre,
+)
 
 /**
  * Inicio mientras espera algo que tarda: los primeros PDFs que se procesan, o el rearmado de las

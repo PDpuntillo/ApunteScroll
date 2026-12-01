@@ -34,7 +34,10 @@ En el teléfono quedan guardados:
 
 - las copias de tus PDFs, el texto de cada página y las tarjetas;
 - tus materias (nombre, color y emoji);
-- lo que hacés con las tarjetas: cuáles viste, cuáles marcaste con «Lo sé» y cuáles guardaste;
+- lo que hacés con las tarjetas: cuáles viste, cuáles marcaste con «Lo sé», cuáles guardaste y
+  cuándo te toca repasar cada una;
+- las preguntas que escribís sobre tus tarjetas, las que la app arma a partir del texto de tus
+  apuntes y cómo las respondiste;
 - tus elecciones en Ajustes (por ejemplo, el largo de las tarjetas y el estilo del feed).
 
 Nada de esto se envía al desarrollador ni a terceros, y la app no lo incluye en las copias de

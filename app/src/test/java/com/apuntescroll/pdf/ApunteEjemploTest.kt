@@ -9,7 +9,9 @@ import com.apuntescroll.dominio.Comprobaciones.palabras
 import com.apuntescroll.dominio.Comprobaciones.palabrasEsperadas
 import com.apuntescroll.dominio.Comprobaciones.todasLasTarjetas
 import com.apuntescroll.dominio.DocumentoArmado
+import com.apuntescroll.dominio.GeneradorPreguntas
 import com.apuntescroll.dominio.PaginaExtraida
+import com.apuntescroll.dominio.TipoPregunta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -89,6 +91,13 @@ class ApunteEjemploTest {
         val paginaDe = { fragmento: String -> paginas.first { fragmento in it.texto }.numero }
         val repaso = doc.secciones.first { it.titulo?.contains("repaso espaciado") == true }
         assertEquals(paginaDe("El repaso espaciado"), repaso.paginaInicio)
+    }
+
+    @Test
+    fun `trae preguntas automaticas y ninguna de mas (F4)`() {
+        val tarjetas = todasLasTarjetas(armar()).mapIndexed { i, t -> i.toLong() to t.texto }
+        val definiciones = GeneradorPreguntas.generar(tarjetas).filter { it.tipo == TipoPregunta.DEFINICION }.map { it.pregunta }
+        assertEquals(listOf("¿En qué consiste la práctica de recuperación?", "¿Qué es el repaso espaciado?"), definiciones)
     }
 
     @Test

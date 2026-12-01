@@ -6,11 +6,16 @@ import androidx.room.withTransaction
 import com.apuntescroll.datos.bd.BaseDeDatos
 import com.apuntescroll.datos.bd.ColorMateria
 import com.apuntescroll.datos.bd.Documento
+import com.apuntescroll.datos.bd.DominadasMateria
 import com.apuntescroll.datos.bd.EstadoDocumento
 import com.apuntescroll.datos.bd.FirmaTarjetas
 import com.apuntescroll.datos.bd.Materia
 import com.apuntescroll.datos.bd.MateriaConResumen
+import com.apuntescroll.datos.bd.Pregunta
 import com.apuntescroll.datos.bd.SeccionConTarjetas
+import com.apuntescroll.dominio.EstadoRepaso
+import com.apuntescroll.dominio.TipoPregunta
+import com.apuntescroll.feed.PreguntaFeed
 import com.apuntescroll.feed.TarjetaFeed
 import com.apuntescroll.pdf.ArchivosPdf
 import com.apuntescroll.pdf.ProgramadorProcesamiento
@@ -57,9 +62,11 @@ class RepositorioApuntes(
 
     fun totalTarjetas(): Flow<Int> = bd.tarjetas().observarTotal()
 
-    // ---------------------------------------------------------------------- feed (F2)
+    // ---------------------------------------------------------------------- feed (F2 y F4)
 
     suspend fun tarjetasParaFeed(): List<TarjetaFeed> = bd.tarjetas().paraFeed()
+
+    suspend fun preguntasParaFeed(): List<PreguntaFeed> = bd.preguntas().paraFeed()
 
     /** Cambia cuando se agregan, se borran o se rearman tarjetas (no cuando se marcan). */
     fun firmaTarjetas(): Flow<FirmaTarjetas> = bd.tarjetas().observarFirma().distinctUntilChanged()
@@ -68,24 +75,56 @@ class RepositorioApuntes(
 
     fun tarjetasDeSeccion(seccionId: Long): Flow<List<TarjetaFeed>> = bd.tarjetas().observarSeccion(seccionId)
 
-    suspend fun marcarVista(tarjetaId: Long) = bd.tarjetas().marcarVista(tarjetaId, System.currentTimeMillis())
-
     /**
-     * "Lo sé" (o deshacerlo). En F2 alcanza con la caja 1 y el próximo repaso en un día; el
-     * repaso espaciado completo llega en F4 (PLAN.md, sección 5).
+     * Contó como vista a las [ahora]: si le tocaba, su próximo repaso pasa a [proximoRepaso]
+     * (Leitner.alVer). Las horas vienen del reloj del feed (en debug se puede adelantar).
      */
-    suspend fun marcarSabidas(ids: List<Long>, sabidas: Boolean) {
-        if (ids.isEmpty()) return
-        if (sabidas) {
-            bd.tarjetas().fijarCaja(ids, caja = 1, proximoRepaso = System.currentTimeMillis() + UN_DIA_MS)
-        } else {
-            bd.tarjetas().fijarCaja(ids, caja = 0, proximoRepaso = null)
+    suspend fun marcarVista(tarjetaId: Long, ahora: Long, proximoRepaso: Long) =
+        bd.tarjetas().marcarVista(tarjetaId, ahora, proximoRepaso)
+
+    /** Guarda la caja y el próximo repaso de cada tarjeta ("Lo sé", deshacer, "Repasar pronto"). */
+    suspend fun fijarRepaso(cambios: Map<Long, EstadoRepaso>) {
+        if (cambios.isEmpty()) return
+        bd.withTransaction {
+            cambios.forEach { (id, e) -> bd.tarjetas().fijarRepaso(id, e.caja, e.proximoRepaso) }
         }
     }
 
     suspend fun guardar(ids: List<Long>, guardada: Boolean) {
         if (ids.isNotEmpty()) bd.tarjetas().fijarGuardada(ids, guardada)
     }
+
+    // ---------------------------------------------------------------------- preguntas (F4)
+
+    /** 💬 desde una tarjeta. Sin [respuesta] (vacía), la respuesta es la tarjeta. Devuelve el id. */
+    suspend fun crearPregunta(tarjeta: TarjetaFeed, pregunta: String, respuesta: String?): Long =
+        bd.preguntas().insertar(
+            Pregunta(
+                documentoId = tarjeta.documentoId,
+                tarjetaId = tarjeta.id,
+                tipo = TipoPregunta.MANUAL,
+                pregunta = pregunta.trim(),
+                respuesta = respuesta?.trim()?.takeIf { it.isNotEmpty() },
+                creada = System.currentTimeMillis(),
+            ),
+        )
+
+    suspend fun editarPregunta(id: Long, pregunta: String, respuesta: String?) =
+        bd.preguntas().editar(id, pregunta.trim(), respuesta?.trim()?.takeIf { it.isNotEmpty() })
+
+    /** Una manual se borra; una automática queda descartada, para que no se vuelva a generar. */
+    suspend fun borrarPregunta(pregunta: PreguntaFeed) {
+        if (pregunta.manual) bd.preguntas().borrar(listOf(pregunta.id)) else bd.preguntas().descartar(pregunta.id)
+    }
+
+    suspend fun fijarRepasoPregunta(id: Long, estado: EstadoRepaso) =
+        bd.preguntas().fijarRepaso(id, estado.caja, estado.proximoRepaso)
+
+    /** Tarjetas dominadas (caja 5) por materia, para el perfil (F5). */
+    fun dominadasPorMateria(): Flow<List<DominadasMateria>> = bd.tarjetas().observarDominadasPorMateria()
+
+    /** Preguntas dominadas (caja 5), para el perfil (F5). */
+    fun preguntasDominadas(): Flow<Int> = bd.preguntas().observarDominadas()
 
     suspend fun materiasParaElegir(): List<Materia> = bd.materias().todas()
 
@@ -236,7 +275,5 @@ class RepositorioApuntes(
         const val MATERIA_EJEMPLO = "Ejemplo"
         val COLOR_EJEMPLO = ColorMateria.AMBAR
         const val EMOJI_EJEMPLO = "💡"
-
-        private const val UN_DIA_MS = 24 * 60 * 60 * 1000L
     }
 }

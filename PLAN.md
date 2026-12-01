@@ -7,8 +7,9 @@ apuntes en vez del feed real. Se publica en **Google Play**.
 > Estado: **F0 (base), F1 (PDF → tarjetas) y F2 (feed) implementadas y probadas en la S23**
 > con un PDF digital (65 páginas) y un libro escaneado (176 páginas). **F3 (intercepción)
 > implementada**, con sus pruebas locales; falta la prueba manual en la S23 (sección 14). De
-> **P1** está hecha la parte local (sección 11); falta lo que depende de ti y de la S23. Lo demás
-> es el plan para las fases siguientes.
+> **P1** está hecha la parte local (sección 11); falta lo que depende de ti y de la S23. **F4
+> (repaso y preguntas) implementada**, con sus pruebas locales; falta probarla en la S23 (sección
+> 14). Lo demás es el plan para las fases siguientes.
 
 ---
 
@@ -23,7 +24,7 @@ apuntes en vez del feed real. Se publica en **Google Play**.
 | IA | **No** por ahora. Queda como idea futura (sección 12). |
 | Datos | Tus apuntes (PDFs, texto y tarjetas) no salen del teléfono. Sin cuentas ni servidor propio. ML Kit (el OCR de Google) sí envía diagnósticos a Google (ver sección 10). |
 | Funciones de estudio | Repaso espaciado, preguntas en el feed, materias y filtros, racha y estadísticas. |
-| Pase | Para entrar a la red real, lees 15 tarjetas en la pantalla de apuntes (cada una unos segundos, o "lo sé" después de verla) y ganas 10 minutos de redes, compartidos entre las redes en modo Pase (configurable). |
+| Pase | Para entrar a la red real, lees 15 tarjetas en la pantalla de apuntes (cada una unos segundos, o "lo sé" después de verla; responder una pregunta también cuenta) y ganas 10 minutos de redes, compartidos entre las redes en modo Pase (configurable). |
 | Tarjetas | ~450 caracteres por defecto (configurable: 300 / 450 / 600). |
 | Paquete | `com.apuntescroll` |
 | Distribución | **Google Play** con cuenta de desarrollador **personal** (ver sección 10). |
@@ -123,9 +124,18 @@ sus páginas (sin volver a leer el PDF ni pasar el OCR) y con el largo con que s
 tarjetas cuyo texto no cambió conservan su id y su progreso (lo sé, vistas, guardadas), y las
 secciones con el mismo título y página, su id. Mientras tanto Inicio muestra "Actualizando tus
 tarjetas…" y no lee el feed, para no mostrar tarjetas que están por reemplazarse. En la S23, el
-libro escaneado de 176 páginas se rearma en unos 6 s. Para F4: las tarjetas viejas se borran
-antes de insertar las nuevas, así que lo que cuelgue de ellas con borrado en cascada (preguntas)
-hay que pasarlo aparte.
+libro escaneado de 176 páginas se rearma en unos 6 s.
+
+**Preguntas al rearmar (F4).** Las tarjetas viejas se borran antes de insertar las nuevas, así que
+las preguntas no cuelgan de ellas con una clave foránea (solo del documento, en cascada): guardan
+el id de su tarjeta, y como las tarjetas que no cambiaron conservan su id, sus preguntas siguen
+en su lugar. Una **manual** cuya tarjeta desaparece no se pierde: queda suelta, con su respuesta
+escrita o, si no tenía, con el texto de la tarjeta copiado como respuesta. Las **automáticas** se
+regeneran: las que salen iguales (misma tarjeta, tipo y pregunta) conservan su repaso y, si se
+habían borrado, siguen borradas; las demás se reemplazan (`pdf/PreguntasPrevias.kt`). Lo mismo
+pasa al subir `GeneradorPreguntas.VERSION` (con `versiónPreguntas` en cada documento): al abrir
+la app, junto con el rearmado, se regeneran las automáticas de los PDFs con una versión anterior.
+Así se generaron también las de los PDFs procesados antes de F4.
 
 Limitaciones conocidas:
 
@@ -157,7 +167,10 @@ ApunteScroll, para que nadie la confunda con la red real.
   lleva el título de la sección.
 - Si la sección tiene varias tarjetas, la publicación muestra un botón `3/12` (posición en la
   sección completa); al tocarlo se abre el hilo completo de la sección en esa tarjeta.
-- Acciones: ♥ lo sé · 🔖 guardar (F2); 💬 crear pregunta y 🔁 repasar pronto llegan en F4.
+- Acciones: ♥ lo sé · 💬 crear pregunta · 🔁 repasar pronto · 🔖 guardar. En una pantalla angosta
+  (como la S23) el ♥ va sin el texto "Lo sé", para que entren las cuatro y el `3/12`; TalkBack lo
+  lee igual.
+- Entre las tarjetas, cada tanto, una pregunta ❓ (sección 6).
 - Al interceptar **X**, se abre este estilo.
 
 ### Carrusel (estilo Instagram)
@@ -167,11 +180,12 @@ ApunteScroll, para que nadie la confunda con la red real.
   primera diapositiva de una sección lleva el título arriba del texto. El texto se achica para
   entrar; si ni así entra, se corta y aparece "Seguir leyendo", que abre el hilo en esa tarjeta.
 - Arriba, una fila de **historias = materias** (más "Todas" y "Guardadas"). Tocar una filtra el
-  feed. Un anillo de color indica que tiene tarjetas nuevas (desde F4, también repasos
-  pendientes).
+  feed. Un anillo de color indica que le quedan tarjetas nuevas o repasos vencidos (TalkBack dice
+  cuál de las dos).
 - Acciones: doble toque = "lo sé" en la diapositiva visible (con TalkBack, es una acción de la
-  diapositiva); ♥ = toda la publicación; 🔖 guardar. 💬 crear pregunta (F4) y ↗ compartir el
-  texto, más adelante.
+  diapositiva); ♥ = toda la publicación; 💬 crear pregunta y 🔁 repasar pronto = la diapositiva
+  visible; 🔖 guardar. ↗ compartir el texto, más adelante.
+- Las preguntas ❓ son una publicación aparte, igual que en el Hilo.
 - Al interceptar **Instagram**, se abre este estilo.
 
 ### Vertical (estilo TikTok), más adelante
@@ -184,52 +198,113 @@ Una tarjeta por pantalla completa, letra grande, se pasa deslizando hacia arriba
 
 ### Estados de una tarjeta (Leitner simplificado)
 
+Va en `dominio/Repaso.kt` (Kotlin puro, con un reloj inyectable). Las fechas son **días de
+estudio**: un día empieza a las 4 de la mañana, así "en 1 día" quiere decir "mañana" (una tarjeta
+vista a las 23 vuelve en la sesión de la tarde siguiente, no 24 horas después) y lo que se estudia
+a la 1 de la mañana cuenta para el día anterior.
+
 | Evento | Efecto |
 |---|---|
-| Se ve en el feed (≥ 1,5 s a la vista) | `NUEVA` → `VISTA` (caja 0). Vuelve a salir en 1 día. |
+| Se ve en el feed (≥ 1,5 s a la vista) una nueva o una vencida | Misma caja (las nuevas, caja 0). Vuelve mañana. Si no le tocaba (Guardadas, el hilo, el repaso libre), no cambia nada. |
 | ♥ "Lo sé" | Sube una caja. Próximo repaso en 1, 3, 7, 16 y 35 días (cajas 1 a 5). |
-| Pasa de largo una tarjeta vencida | Sin castigo: se repite al día siguiente, en la misma caja. |
-| 🔁 "Repasar pronto" | Vuelve a la caja 0 y reaparece unas 10 publicaciones más abajo. |
-| Caja 5 | Cuenta como **dominada** en las estadísticas. |
+| Pasa de largo una tarjeta vencida | Sin castigo: es lo mismo que verla, se repite al día siguiente, en la misma caja. |
+| 🔁 "Repasar pronto" | Vuelve a la caja 0 (vence ya) y reaparece unas 10 publicaciones más abajo. |
+| ♥ en una que ya se sabía (Guardadas, el hilo, el repaso libre) | "Ya no la sé": caja 0, vence ya. |
+| Caja 5 | Cuenta como **dominada** en las estadísticas (consultas listas para F5: `TarjetaDao.observarDominadasPorMateria`, `PreguntaDao.observarDominadas`). |
 
-### Armado del feed (de a 20 publicaciones)
+**Deshacer.** Cada tarjeta tocada tiene una sesión mientras vive el feed (`SesionRepaso`): guarda
+cómo estaba antes de la primera acción (con la vista de esta sesión ya aplicada) y cada acción se
+calcula desde ahí. Por eso deshacer un "Lo sé" vuelve exactamente a la caja y la fecha de antes,
+aunque fuera la caja 3 (y "Lo sé" tres veces seguidas no sube tres cajas). 🔁 reemplaza a un "Lo
+sé"; ♥ después de 🔁 (cuando la tarjeta reaparece) es "Lo sé" desde la caja 0, y desmarcarlo
+vuelve a 🔁; 🔁 otra vez deshace todo. Lo que deshace es la sesión del feed: si se cierra la app,
+lo marcado queda como está.
 
-1. Se toman las tarjetas de las materias activas (todas o la del filtro / modo parcial).
-2. Se mezclan **nuevas** (en orden del documento, para que se lean de corrido) y **repasos
-   vencidos**: unas 6 nuevas por cada 4 repasos, según lo que haya.
-3. Cada ~5 publicaciones, una **pregunta** pendiente, si hay.
-4. Si no queda nada: publicación "Estás al día ✓" y la opción de seguir con repaso libre
-   (tarjetas al azar).
+### Armado del feed
 
-### Cómo funciona en F2 (hasta que llegue F4)
+1. Se toman las tarjetas de las materias activas (todas o la del filtro; el modo parcial es de F5).
+2. **Nuevas** en orden de lectura (documento en el orden en que se importó, sección, tarjeta),
+   alternando materias de a una sección, y **repasos vencidos**, el más atrasado primero (los
+   vencidos el mismo día quedan casi en orden de lectura y forman carruseles).
+3. Se mezclan unas **6 nuevas por cada 4 repasos**, según lo que haya: las nuevas van de a tramos
+   enteros (una sección, hasta 10 tarjetas: así un carrusel no queda partido), los repasos se
+   reparten para mantener la proporción y, cuando se terminan las nuevas, siguen todos los
+   repasos.
+4. Cada **5 publicaciones, una pregunta** pendiente si hay (sección 6); las que sobran van al
+   final.
+5. Las sabidas que todavía no vencen no salen, salvo en Guardadas (sin preguntas) y en el repaso
+   libre.
+6. Si no queda nada: "Estás al día ✓" con **Repaso libre**: las tarjetas ya vistas del filtro (no
+   las nuevas, para no sacarlas de su orden), al azar, con sus preguntas. No toca el repaso salvo
+   lo que se marque (ver una tarjeta que no vence no la cambia). Una franja arriba lo explica, con
+   "Salir"; cambiar de filtro o actualizar también sale.
 
-- El feed es una **foto**: se arma al abrir, al cambiar de filtro o de piel y al actualizar
-  (deslizar hacia abajo o "Empezar de nuevo"), y no se reacomoda mientras se scrollea. "Lo sé" y
-  "guardar" se ven al instante y se guardan en la base.
-- Orden: primero las **nuevas**, en orden de lectura (documento en el orden en que se importó,
-  sección, tarjeta), alternando materias de a una sección; después las **vistas que no se
-  saben**, la vista hace más tiempo primero. Las sabidas no salen, salvo en Guardadas.
-- Una tarjeta cuenta como **vista** cuando está al menos al 60 % en pantalla durante 1,5 s, con
-  la app en primer plano; se cuenta una vez por sesión (también si se vio en el hilo).
-- "Lo sé" la pone en la caja 1 (próximo repaso en un día); deshacerlo la vuelve a la caja 0.
+### Cómo funciona ahora (F4)
+
+- El feed es una **foto**: se arma al abrir, al cambiar de filtro o de piel, al entrar o salir del
+  repaso libre y al actualizar (deslizar hacia abajo, "Actualizar" o "Hay tarjetas nuevas"), y no
+  se reacomoda mientras se scrollea. Lo que se marca se ve al instante y se guarda en la base (en
+  fila: las escrituras llegan en el orden en que se hicieron). Las únicas excepciones van siempre
+  más abajo de lo que se está leyendo: 🔁 y una pregunta recién creada reaparecen unas 10
+  publicaciones más abajo, y una pregunta borrada se va.
+- Una tarjeta cuenta como **vista** cuando está al menos al 60 % en pantalla durante 1,5 s, con la
+  app en primer plano; se cuenta una vez por sesión (también si se vio en el hilo), salvo después
+  de 🔁, para que la copia de más abajo cuente. La consulta de la vista solo mueve la fecha si la
+  tarjeta vencía, así no pisa un "Lo sé" guardado antes.
+- El ♥ se ve lleno si la tarjeta se sabe ("Lo sé" vigente) o si se marcó en esta sesión. En el
+  feed normal todas empiezan vacías (las que salen son nuevas o vencidas); en Guardadas, el hilo y
+  el repaso libre, las sabidas aparecen llenas.
 - Si se terminan de procesar PDFs con el feed abierto aparece "Hay tarjetas nuevas"; si se borra
-  un PDF, el feed se recarga solo. Cada vez que se lee la base, la lista vuelve arriba (las
-  vistas pasaron al final, así que arriba está la próxima sin ver).
-- Lo que se marca en el hilo se ve en el feed. Al cambiar de pestaña, un hilo abierto en Inicio
-  se cierra: al volver se ve el feed donde estaba.
+  un PDF, el feed se recarga solo. Cada vez que se lee la base, la lista vuelve arriba (lo visto ya
+  no está, así que arriba está lo próximo por estudiar).
+- Lo que se marca en el hilo se ve en el feed. Al cambiar de pestaña, un hilo abierto en Inicio se
+  cierra: al volver se ve el feed donde estaba.
+- Si otra pantalla (la interceptada) cambió una tarjeta que Inicio tenía tocada, al recargar vale
+  la base y la sesión de Inicio se descarta.
+- La hora sale de un `Reloj` (en el `Contenedor`). En **debug**, Ajustes > "Reloj del repaso"
+  lo adelanta de a un día (o de a siete) para probar los vencimientos sin cambiar la hora del
+  teléfono (después hay que deslizar hacia abajo en Inicio), y cada tarjeta y pregunta muestra
+  "caja N · cuándo vuelve". En release es la hora del sistema y no hay nada de eso.
 
 ---
 
 ## 6. Preguntas en el feed (sin IA)
 
-- **Manuales**: 💬 en una tarjeta → escribes la pregunta y, si quieres, la respuesta (si no, la
-  respuesta es la tarjeta).
-- **Automáticas** (se pueden desactivar o borrar de a una), a partir de patrones del texto:
-  - *Definición*: "X es / son …", "se define / denomina / llama X a …", "X: …" al comienzo de
-    una línea → "¿Qué es X?".
-  - *Completar*: la misma definición con el término tapado → "_____ es la rama de …".
-- En el feed: tarjeta ❓ con la respuesta oculta → botones **La sabía** / **No la sabía**, con
-  el mismo repaso espaciado que las tarjetas.
+- **Manuales**: 💬 en una tarjeta (Hilo, Carrusel o hilo completo) → escribes la pregunta y, si
+  quieres, la respuesta (si no, la respuesta es la tarjeta). Aparece unas publicaciones más abajo
+  para responderla al rato, y desde ahí sigue el repaso como cualquier otra. Se editan y borran
+  desde el ⋮ de la pregunta.
+- **Automáticas** (`dominio/GeneradorPreguntas.kt`, Kotlin puro): se generan al armar las tarjetas
+  (también al rearmar, sección 3.4), de a una oración, y como mucho dos definiciones por tarjeta:
+  - *Definición*: "El X es / Los X son el / un / lo …" → "¿Qué es el X?"; "Se denomina / llama /
+    define como / conoce como X a …" → "¿A qué se denomina X?"; "El X se define como …" → "¿Cómo
+    se define el X?"; "El X consiste en …" → "¿En qué consiste el X?"; "X: …" al comienzo de un
+    renglón (un glosario, también con viñeta) → "¿Qué significa «X»?" (sin artículo seguro, "¿Qué
+    es X?" sonaría mal con "Costos fijos"). La respuesta es la oración entera.
+  - *Completar*: la misma oración con el término tapado ("El _____ es el aumento…", con el artículo
+    a la vista); la respuesta es el término.
+  - Contra los falsos positivos: el término va al comienzo de la oración, con artículo (salvo en el
+    glosario y en "se denomina"), hasta 6 palabras, sin puntuación ni palabras que delatan otra
+    estructura (que, no, cuando, demostrativos, verbos comunes) y sin ser una palabra genérica ("El
+    resultado"); lo que sigue a "es" empieza con un determinante (así "es importante", "es mayor
+    que" o "es igual a" no cuentan); se descartan preguntas, exclamaciones, oraciones cortadas o de
+    más de 320 caracteres, y en el glosario los rótulos ("Nota:", "Para pensar:", "Ejemplos de…:"),
+    las citas ("Keynes sostiene:"), lo que va en mayúsculas salvo una sigla corta ("UNIDAD 3:") y lo
+    que lleva números. En los apuntes de ejemplo de las pruebas salen justo las tres definiciones
+    que hay. Límite conocido: un nombre propio solo ("Ricardo: …") pasa.
+  - Se pueden **apagar** en Ajustes > Preguntas (se siguen generando, solo no se muestran) y
+    **borrar de a una** desde el ⋮ (quedan descartadas, para que el rearmado no las reviva).
+- En el feed: publicación ❓ (igual en las dos pieles y en la pantalla interceptada) con la
+  respuesta oculta → "Ver respuesta" → **La sabía** (sube una caja) / **No la sabía** (caja 0,
+  vuelve mañana), con el mismo repaso espaciado que las tarjetas y su propio estado. Tocar otra vez
+  la respuesta elegida la deshace; cambiarla vale desde cómo estaba. Debajo dice cuándo vuelve.
+- Qué preguntas salen: las vencidas (la más atrasada primero) y después las nuevas en orden de
+  lectura. Una automática nueva sale solo si su tarjeta ya se vio (preguntar por lo que ya se
+  leyó); las manuales, siempre. Una sola por tarjeta en cada armado (la definición y su
+  "completar" no salen juntas).
+- En la pantalla interceptada, **responder una pregunta cuenta para el pase** como una tarjeta
+  leída (se guarda en el progreso con el id negativo). Es estudiar, y la puerta las muestra entre
+  las tarjetas; las pendientes también cuentan en la meta.
 
 ---
 
@@ -274,9 +349,11 @@ consentimiento, el pase y el progreso, y apaga el servicio.
    M minutos (10). Una tarjeta cuenta una vez si estuvo **en foco** (la publicación más visible;
    en el Carrusel, la diapositiva actual con el carrusel quieto) su tiempo de lectura
    (12 ms por carácter, entre 2,5 y 6 s), o si la marcas "lo sé" después de haberla visto. Solo
-   cuenta en la pantalla interceptada; el feed de Inicio no suma. Con un pase vigente no suma
-   nada. La meta es `min(N, progreso + disponibles)` (si quedan menos tarjetas por estudiar, se
-   puede entrar igual; marcar "lo sé" sin leer no baja la meta). El pase es **uno solo,
+   cuenta en la pantalla interceptada; el feed de Inicio no suma. Desde F4, responder una pregunta
+   también suma una. Con un pase vigente no suma nada. La meta es `min(N, progreso + disponibles)`,
+   donde disponibles es lo que queda por estudiar hoy: tarjetas nuevas o vencidas y preguntas
+   pendientes (si queda menos, se puede entrar igual, y con todo al día, enseguida; ver o marcar
+   "lo sé" sin leer no baja la meta: lo que estaba pendiente al tocarlo sigue contando). El pase es **uno solo,
    compartido** por todas las redes en este modo. Se mide con `elapsedRealtime` (cambiar la hora
    no lo estira) y **termina si reinicias el teléfono**. Cuando vence con la red abierta, el feed
    vuelve enseguida (un temporizador, `VENCER_EN_VIVO`), y un minuto antes aparece un mensaje
@@ -358,9 +435,9 @@ igual que el Bloqueador.
 ```
 com.apuntescroll
 ├── datos/         Room: entidades, DAOs, base; ajustes
-├── pdf/           extracción (PdfBox), OCR (PdfRenderer + ML Kit), worker de procesamiento, rearmado
-├── dominio/       Kotlin puro y probado: limpieza y corte en tarjetas (después, repaso y preguntas)
-├── feed/          Kotlin puro y probado: orden del feed y publicaciones de Hilo y Carrusel
+├── pdf/           extracción (PdfBox), OCR (PdfRenderer + ML Kit), worker de procesamiento, rearmado (con preguntas)
+├── dominio/       Kotlin puro y probado: limpieza y corte en tarjetas, repaso (Leitner) y preguntas automáticas
+├── feed/          Kotlin puro y probado: orden y mezcla del feed, preguntas y publicaciones de Hilo y Carrusel
 ├── intercepcion/  servicio de accesibilidad, detector, coordinador y pantalla interceptada
 │   ├── reglas/    Kotlin puro y probado: clasificación, reglas, freno, motor, pase, puerta, estados
 │   └── ui/        pantalla interceptada, aviso y consentimiento, tarjeta de Inicio, Ajustes > Redes
@@ -372,25 +449,29 @@ com.apuntescroll
 | Entidad | Campos principales |
 |---|---|
 | `Materia` | id, nombre, color, emoji, fechaParcial?, creada |
-| `Documento` | id, materiaId, título, archivo, páginas, estado (`PENDIENTE`/`EXTRAYENDO`/`ARMANDO`/`LISTO`/`ERROR`), páginasProcesadas, páginasOcr, error, creado, versiónArmado, largoArmado (para rearmar, 3.4) |
+| `Documento` | id, materiaId, título, archivo, páginas, estado (`PENDIENTE`/`EXTRAYENDO`/`ARMANDO`/`LISTO`/`ERROR`), páginasProcesadas, páginasOcr, error, creado, versiónArmado, largoArmado (para rearmar, 3.4), versiónPreguntas (para regenerar las automáticas) |
 | `PaginaTexto` | documentoId + número, texto crudo, origen (`TEXTO`/`OCR`). Permite retomar el procesamiento y rearmar las tarjetas. |
 | `Seccion` | id, documentoId, orden, título, páginaInicio |
 | `Tarjeta` | id, documentoId, seccionId, orden, texto, página, origen (`TEXTO`/`OCR`), caja, próximoRepaso?, vecesVista, últimaVista?, guardada, editada |
-| `Pregunta` | id, tarjetaId, pregunta, respuesta, tipo (`MANUAL`/`DEFINICION`/`COMPLETAR`), caja, próximoRepaso? |
+| `Pregunta` | id, documentoId (clave foránea, en cascada), tarjetaId? (sin clave foránea, 3.4), tipo (`MANUAL`/`DEFINICION`/`COMPLETAR`), pregunta, respuesta?, caja, próximoRepaso?, descartada (automática borrada), creada |
 | `RegistroDia` | fecha, tarjetasVistas, loSe, preguntas, segundosEnFeed, intercepciones |
 
 Los PDFs se copian a la carpeta privada de la app, así siguen disponibles aunque se borre el
 original.
 
-La base va por la versión 2 (la 1 → 2 agrega `versiónArmado` y `largoArmado`, con migración
-automática de Room). Los esquemas quedan en `app/schemas`; antes de publicar se saca el borrado
-de la base como red de seguridad y cada cambio lleva su migración.
+La base va por la versión 3, con migraciones automáticas de Room: la 1 → 2 agrega `versiónArmado`
+y `largoArmado`; la 2 → 3 agrega la tabla `preguntas` y `versiónPreguntas` (F4). Las dos solo
+agregan. Los esquemas quedan en `app/schemas`; `EsquemaBaseTest` revisa que cada versión solo
+agregue tablas, columnas e índices, y que las columnas nuevas obligatorias tengan valor por
+defecto (no hay pruebas instrumentadas para correr la migración en sí). Antes de publicar se saca
+el borrado de la base como red de seguridad y cada cambio lleva su migración.
 
 ### Pruebas
 
-- Pruebas locales (JUnit) de `dominio/` y `feed/` (limpieza, corte, orden del feed y
-  publicaciones; después repaso y detector de preguntas), con textos de ejemplo de apuntes
-  reales, y del traspaso de progreso al rearmar.
+- Pruebas locales (JUnit) de `dominio/` y `feed/` (limpieza, corte, orden y mezcla del feed,
+  publicaciones, Leitner con reloj fijo, deshacer, preguntas automáticas con sus falsos
+  positivos), con textos de ejemplo de apuntes reales, del traspaso de progreso y de preguntas al
+  rearmar, y de los esquemas de la base.
 - Intercepción: el motor se prueba con secuencias de eventos con reloj (`Escenario`), además de
   la clasificación, las reglas, el freno, el pase, la puerta y los estados del servicio.
 - `PoliticaIntercepcionTest` lee el XML del servicio, el manifiesto y el código, y falla si se
@@ -529,7 +610,7 @@ Cada fase termina con una versión que se puede instalar y probar en la S23.
 | **F2. Feed** ✅ | Pieles Hilo y Carrusel, "lo sé", guardar, marcar vistas, historias/filtro por materia, hilo completo de una sección, rearmado cuando cambia el armado. | Scrolleas tus apuntes en los dos estilos ✓. |
 | **F3. Intercepción** | Servicio de accesibilidad, aviso y consentimiento, pantalla interceptada, modos y pases. Implementada (falta la prueba en la S23). | Abrir Instagram muestra el Carrusel y abrir X muestra el Hilo, y los escenarios de la prueba manual (README, "Probar la intercepción") están anotados en la sección 14. |
 | **P1. Publicación (prueba)** | Clave de subida, activar R8 en la versión release (y probarla con un PDF digital y uno escaneado), pantalla de licencias de código abierto, política de privacidad (y su URL en la app, `url_privacidad`), ficha, formularios de Play Console, declaración y video, prueba cerrada. Además, **antes de la primera subida**: un **apunte de ejemplo** (un PDF propio en `assets/`, importado por el flujo normal desde "Probar con un apunte de ejemplo" en Inicio y Biblioteca vacías, con `ArchivosPdf.copiarAsset` y `RepositorioApuntes.importarEjemplo()`), para que el revisor y el video no vean el feed vacío; las instrucciones en "Acceso a la app" de Play Console; y la aclaración de que ApunteScroll no está afiliada a Instagram ni a X en un "Acerca de" dentro de la app. **Hecho (parte local)**: ver "P1: qué quedó hecho" abajo. | La prueba cerrada está abierta con 12+ testers. |
-| **F4. Repaso y preguntas** | Leitner, mezcla del feed, preguntas manuales y automáticas, "Estás al día". | Las tarjetas que marcas vuelven en las fechas correctas. |
+| **F4. Repaso y preguntas** | Leitner, mezcla del feed, preguntas manuales y automáticas, "Estás al día" con repaso libre. Implementada (falta la prueba en la S23). | Las tarjetas que marcas vuelven en las fechas correctas. |
 | **F5. Racha y estadísticas** | Registro diario, metas, perfil, gráfico. Las intercepciones se cuentan con `CoordinadorIntercepcion.alInterceptar` (solo los lanzamientos que no son reintentos, sin repetir la misma red dentro de 3 s). Guardarlas cambia lo que guarda la intercepción: subir `VERSION_AVISO` a 2, actualizar el aviso y la política, y revisar la declaración. | La racha y el progreso por materia se ven bien después de unos días de uso. |
 | **F6. Pulido** | Editar tarjetas (corregir OCR), copia de seguridad (exportar e importar un .zip), modo oscuro, ícono final. | — |
 | **P2. Producción** | Solicitud de acceso a producción y lanzamiento. | ApunteScroll está en Google Play. |
@@ -635,6 +716,9 @@ corre la prueba cerrada.
 | Se renombra `ServicioIntercepcion` después de publicar: se apagaría en todos los teléfonos. | Comentario en el manifiesto y una prueba de política que lo nombra. |
 | La notificación de Android de las 24 h asusta al usuario. | Se anticipa en el aviso. |
 | Compartir hacia Instagram desde la galería intercepta. | Se acepta. La única salida sería leer la clase de la ventana, que cambia el aviso y la declaración. |
+| Las preguntas automáticas sacan algo que no es una definición, o se pierden definiciones con otra forma. | Reglas estrictas con pruebas de falsos positivos; se borran de a una o se apagan en Ajustes. Con lo que se vea en la S23 y en la prueba cerrada se ajustan las listas y se sube `GeneradorPreguntas.VERSION`. |
+| Demasiadas preguntas o repasos tapan lo nuevo. | Proporción 6 a 4, una pregunta cada 5 publicaciones y una por tarjeta; las automáticas solo de tarjetas ya vistas. Se ajusta con el uso. |
+| Si se cambia la hora del teléfono, el repaso se adelanta o se atrasa. | Se acepta (como en cualquier app de repaso). El pase no se ve afectado (`elapsedRealtime`). |
 
 ---
 
@@ -648,6 +732,11 @@ corre la prueba cerrada.
 - **P1 en la S23**: probar la versión release (con R8) según el README ("Probar el release en la
   S23"): apunte de ejemplo, un PDF digital y uno escaneado, Acerca de y licencias, y el escenario
   37 de la intercepción. Anotar acá si algo falla solo en release.
+- **F4 en la S23**: correr los escenarios de "Probar el repaso y las preguntas" (README) y anotar
+  acá cada resultado, en especial: que las fechas de vuelta sean las de la tabla de la sección 5
+  (con el reloj de debug), deshacer en cajas altas, 🔁 en las dos pieles y desde el hilo, las
+  preguntas automáticas de los dos PDFs reales (cuántas salen y cuántas sobran), TalkBack en la
+  pregunta ❓ y el ♥ sin texto en la S23.
 - **F3 en la S23**: correr los escenarios de "Probar la intercepción" (README) y anotar acá cada
   resultado, en especial la **calibración** (cada cuánto mandan eventos Instagram y X por dentro,
   y qué paquetes de One UI hay que sumar a `ClasificadorPaquetes.TRANSITORIOS`; decide

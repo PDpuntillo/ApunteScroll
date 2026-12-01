@@ -1,6 +1,7 @@
 package com.apuntescroll.ui.feed
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -81,22 +83,13 @@ fun ContenidoHilo(
 ) {
     val tarjetas by hilo.tarjetas.collectAsStateWithLifecycle()
     val marcas by feed.marcas.collectAsStateWithLifecycle()
+    val estadoFeed by feed.estado.collectAsStateWithLifecycle()
     val lista = rememberLazyListState()
     val visibles by remember(lista) { derivedStateOf { clavesVisibles(lista) } }
     val foco by remember(lista) { derivedStateOf { claveEnFoco(lista) } }
-
-    val acciones = remember(feed) {
-        AccionesFeed(
-            alLoSe = feed::alternarSabida,
-            alLoSeTarjeta = feed::marcarSabida,
-            alGuardar = feed::alternarGuardada,
-            alVer = feed::vista,
-            alAbrirHilo = {},
-            alFiltrar = {},
-            alVolverAEmpezar = {},
-            alLeer = if (feed.cuentaLecturas) feed::leida else null,
-        )
-    }
+    val context = LocalContext.current.applicationContext
+    val acciones = remember(feed) { accionesFeed(feed, context, alAbrirHilo = {}, alFiltrar = {}, alVolverAEmpezar = {}) }
+    DialogosPregunta(feed)
 
     val lista0 = tarjetas
     // Llevar la lista a la tarjeta desde la que se abrió, una sola vez (al volver a esta pantalla
@@ -119,23 +112,32 @@ fun ContenidoHilo(
             }
         }
     } else {
-        LazyColumn(state = lista, modifier = Modifier.fillMaxSize(), contentPadding = margenesDeLista(margenes)) {
-            itemsIndexed(lista0, key = { _, t -> t.id }) { i, t ->
-                val post = PostFeed(clave = "t${t.id}", tarjetas = listOf(t), conTitulo = i == 0, totalSeccion = lista0.size)
-                PostHilo(
-                    post = post,
-                    marca = marcas[t.id] ?: MarcaTarjeta(t.sabida, t.guardada),
-                    acciones = acciones,
-                    conBotonHilo = false,
-                )
-                RegistrarVista(clave = t.id, activo = t.id in visibles) { feed.vista(t) }
-                acciones.alLeer?.let { alLeer ->
-                    RegistrarVista(clave = "l${t.id}", activo = t.id == foco, ms = Lectura.msLectura(t.texto.length)) {
-                        alLeer(t)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Sin el botón "3/12", el ♥ con texto entra un poco antes que en el feed.
+            val conTextoLoSe = maxWidth >= anchoParaTextoLoSe(ANCHO_HILO_COMPLETO_CON_TEXTO)
+            LazyColumn(state = lista, modifier = Modifier.fillMaxSize(), contentPadding = margenesDeLista(margenes)) {
+                itemsIndexed(lista0, key = { _, t -> t.id }) { i, t ->
+                    val post = PostFeed(clave = "t${t.id}", tarjetas = listOf(t), conTitulo = i == 0, totalSeccion = lista0.size)
+                    PostHilo(
+                        post = post,
+                        marca = marcaDe(t, marcas, estadoFeed.ahora),
+                        // "Repasar pronto" desde acá la deja más abajo de donde está en el feed.
+                        acciones = acciones,
+                        conBotonHilo = false,
+                        conTextoLoSe = conTextoLoSe,
+                    )
+                    RegistrarVista(clave = t.id, activo = t.id in visibles) { feed.vista(t) }
+                    acciones.alLeer?.let { alLeer ->
+                        RegistrarVista(clave = "l${t.id}", activo = t.id == foco, ms = Lectura.msLectura(t.texto.length)) {
+                            alLeer(t)
+                        }
                     }
+                    HorizontalDivider()
                 }
-                HorizontalDivider()
             }
         }
     }
 }
+
+/** Desde este ancho, el ♥ del hilo completo lleva el texto "Lo sé" (ver PostHilo). */
+private val ANCHO_HILO_COMPLETO_CON_TEXTO = 330.dp

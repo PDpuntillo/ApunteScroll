@@ -7,6 +7,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.apuntescroll.dominio.TipoPregunta
 
 /** Colores de materia. Se guarda el nombre; el tono exacto lo decide el tema (claro u oscuro). */
 enum class ColorMateria { INDIGO, AZUL, TURQUESA, VERDE, AMBAR, NARANJA, ROJO, ROSA, VIOLETA, GRIS }
@@ -63,6 +64,8 @@ data class Documento(
     @ColumnInfo(defaultValue = "0") val versionArmado: Int = 0,
     /** Largo máximo de tarjeta con el que se armaron (0: todavía no se armaron). */
     @ColumnInfo(defaultValue = "0") val largoArmado: Int = 0,
+    /** Versión de GeneradorPreguntas con la que se generaron sus preguntas automáticas (0: nunca). */
+    @ColumnInfo(defaultValue = "0") val versionPreguntas: Int = 0,
 )
 
 /** Texto crudo de cada página. Se guarda para poder seguir si el worker se corta y para rearmar. */
@@ -114,13 +117,44 @@ data class Tarjeta(
     val texto: String,
     val pagina: Int,
     val origen: OrigenTexto,
-    // Repaso espaciado (se usa desde F2/F4; PLAN.md, sección 5).
+    // Repaso espaciado (PLAN.md, sección 5; dominio/Repaso.kt).
     val caja: Int = 0,
     val proximoRepaso: Long? = null,
     val vecesVista: Int = 0,
     val ultimaVista: Long? = null,
     val guardada: Boolean = false,
     val editada: Boolean = false,
+)
+
+/**
+ * Una pregunta del feed (PLAN.md, sección 6), con su propio repaso espaciado.
+ *
+ * [tarjetaId] no tiene clave foránea a propósito: al rearmar un PDF las tarjetas se borran antes
+ * de insertar las nuevas, y las que no cambiaron vuelven con el mismo id
+ * (ProcesadorDocumentos.guardarArmado). Una pregunta manual cuya tarjeta desaparece queda con
+ * [tarjetaId] null y la respuesta escrita (o el texto de la tarjeta copiado). Las preguntas se
+ * borran con su documento.
+ */
+@Entity(
+    tableName = "preguntas",
+    foreignKeys = [
+        ForeignKey(entity = Documento::class, parentColumns = ["id"], childColumns = ["documentoId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("documentoId"), Index("tarjetaId")],
+)
+data class Pregunta(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val documentoId: Long,
+    val tarjetaId: Long?,
+    val tipo: TipoPregunta,
+    val pregunta: String,
+    /** null o vacía en una manual: la respuesta es el texto de la tarjeta. */
+    val respuesta: String?,
+    val caja: Int = 0,
+    val proximoRepaso: Long? = null,
+    /** Automática que el usuario borró: queda guardada para no volver a generarla. */
+    val descartada: Boolean = false,
+    val creada: Long,
 )
 
 data class SeccionConTarjetas(
@@ -131,6 +165,9 @@ data class SeccionConTarjetas(
 
 /** Ver TarjetaDao.observarFirma. */
 data class FirmaTarjetas(val total: Int, val ultimoId: Long)
+
+/** Tarjetas dominadas (caja 5) de una materia, para el perfil (F5). */
+data class DominadasMateria(val materiaId: Long, val dominadas: Int)
 
 /** Materia con los números que muestra la Biblioteca. */
 data class MateriaConResumen(

@@ -60,23 +60,24 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.apuntescroll.R
-import com.apuntescroll.feed.FiltroFeed
 import com.apuntescroll.feed.Lectura
 import com.apuntescroll.feed.PostFeed
+import com.apuntescroll.feed.PostPregunta
 import com.apuntescroll.feed.TarjetaFeed
 import com.apuntescroll.ui.componentes.margenesDeLista
 import com.apuntescroll.ui.tema.colores
 import kotlinx.coroutines.delay
 
 /**
- * Carrusel (estilo Instagram): una sección por publicación, con sus tarjetas como diapositivas.
- * [margenes] no incluye la barra de arriba (la lista empieza debajo de ella). [cabecera] y [pie]
- * van como primer y último elemento de la lista.
+ * Carrusel (estilo Instagram): una sección por publicación, con sus tarjetas como diapositivas, y
+ * las preguntas ❓ entre ellas. [margenes] no incluye la barra de arriba (la lista empieza debajo
+ * de ella). [cabecera] y [pie] van como primer y último elemento de la lista.
  */
 @Composable
 fun FeedCarrusel(
     estado: EstadoFeed,
     marcas: Map<Long, MarcaTarjeta>,
+    marcasPreguntas: Map<Long, MarcaPregunta>,
     margenes: PaddingValues,
     lista: LazyListState,
     acciones: AccionesFeed,
@@ -92,6 +93,7 @@ fun FeedCarrusel(
         // Con muy poco alto (horizontal en un teléfono) se permite que pase un poco: más bajita no
         // entraría ni un renglón de texto.
         val altoMaximo = (maxHeight - margenes.calculateBottomPadding() - 16.dp).coerceAtLeast(ALTO_MINIMO)
+        val conTextoLoSe = maxWidth >= anchoParaTextoLoSe(ANCHO_CARRUSEL_CON_TEXTO)
         LazyColumn(
             state = lista,
             modifier = Modifier.fillMaxSize(),
@@ -102,22 +104,38 @@ fun FeedCarrusel(
                 FilaHistorias(estado.materias, estado.filtro, estado.hayGuardadas, acciones.alFiltrar)
                 HorizontalDivider()
             }
-            items(estado.posts, key = { it.clave }, contentType = { "carrusel" }) { post ->
-                PostCarrusel(
-                    post,
-                    marcas,
-                    visible = post.clave in visibles,
-                    enFoco = post.clave == foco,
-                    acciones = acciones,
-                    altoMaximo = altoMaximo,
-                )
+            if (estado.repasoLibre) {
+                item(key = CLAVE_LIBRE, contentType = CLAVE_LIBRE) { AvisoRepasoLibre(acciones.alSalirRepasoLibre) }
+            }
+            items(estado.posts, key = { it.clave }, contentType = { if (it is PostPregunta) "pregunta" else "carrusel" }) { post ->
+                when (post) {
+                    is PostPregunta -> {
+                        PostPreguntaFeed(
+                            pregunta = post.pregunta,
+                            marca = marcasPreguntas[post.pregunta.id] ?: MarcaPregunta(),
+                            acciones = acciones,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                        HorizontalDivider()
+                    }
+                    is PostFeed -> PostCarrusel(
+                        post,
+                        marcas,
+                        ahora = estado.ahora,
+                        visible = post.clave in visibles,
+                        enFoco = post.clave == foco,
+                        acciones = acciones,
+                        altoMaximo = altoMaximo,
+                        conTextoLoSe = conTextoLoSe,
+                    )
+                }
             }
             item(key = "fin", contentType = "fin") {
                 EstasAlDia(
                     vacio = estado.posts.isEmpty(),
                     filtro = estado.filtro,
-                    alVolverAEmpezar = acciones.alVolverAEmpezar,
-                    alVerTodas = { acciones.alFiltrar(FiltroFeed.Todas) },
+                    repasoLibre = estado.repasoLibre,
+                    acciones = acciones,
                 )
             }
             item(key = CLAVE_PIE, contentType = CLAVE_PIE) { pie() }
@@ -125,21 +143,27 @@ fun FeedCarrusel(
     }
 }
 
+/**
+ * Una sección como carrusel. ♥ y 🔖 valen para toda la publicación; 💬 y 🔁, para la diapositiva
+ * que se ve.
+ */
 @Composable
 private fun PostCarrusel(
     post: PostFeed,
     marcas: Map<Long, MarcaTarjeta>,
+    ahora: Long,
     visible: Boolean,
     enFoco: Boolean,
     acciones: AccionesFeed,
     altoMaximo: Dp,
+    conTextoLoSe: Boolean,
 ) {
     val pager = rememberPagerState { post.tarjetas.size }
     // El pager acomoda su página recién al medirse: si la publicación cambió y tiene menos
     // diapositivas, currentPage puede apuntar afuera durante un cuadro.
     val pagina = pager.currentPage.coerceIn(0, post.tarjetas.lastIndex)
     val actual = post.tarjetas[pagina]
-    val marcasPost = post.tarjetas.map { marcas[it.id] ?: MarcaTarjeta(it.sabida, it.guardada) }
+    val marcasPost = post.tarjetas.map { marcaDe(it, marcas, ahora) }
 
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         EncabezadoPost(
@@ -165,7 +189,7 @@ private fun PostCarrusel(
                     } else {
                         null
                     },
-                    sabida = marcas[tarjeta.id]?.sabida ?: tarjeta.sabida,
+                    sabida = marcaDe(tarjeta, marcas, ahora).sabida,
                     compacta = alto < ALTO_COMPACTA,
                     alDobleToque = { acciones.alLoSeTarjeta(tarjeta) },
                     alSeguirLeyendo = { acciones.alAbrirHilo(tarjeta) },
@@ -176,13 +200,21 @@ private fun PostCarrusel(
             Puntos(total = post.tarjetas.size, actual = pagina, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
         }
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            BotonLoSe(marcasPost.all { it.sabida }, alTocar = { acciones.alLoSe(post) })
+            BotonLoSe(marcasPost.all { it.sabida }, alTocar = { acciones.alLoSe(post) }, conTexto = conTextoLoSe)
+            BotonPregunta(alTocar = { acciones.alCrearPregunta(actual) })
+            BotonRepasar(marcasPost[pagina].repasar, alTocar = { acciones.alRepasarPronto(actual, post.clave) })
             BotonGuardar(marcasPost.all { it.guardada }, alTocar = { acciones.alGuardar(post) })
             Spacer(Modifier.weight(1f))
             if (post.totalSeccion > 1) {
                 BotonHilo(actual.ordenTarjeta + 1, post.totalSeccion) { acciones.alAbrirHilo(actual) }
             }
         }
+        val marcaActual = marcasPost[pagina]
+        EtiquetaRepasoDepuracion(
+            marcaActual.repaso ?: actual.repaso,
+            nueva = actual.nueva && marcaActual.repaso == null,
+            Modifier.padding(horizontal = 16.dp),
+        )
     }
 
     // La diapositiva actual cuenta como vista si la publicación está a la vista y el carrusel quieto.
@@ -320,6 +352,9 @@ private fun Puntos(total: Int, actual: Int, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Desde este ancho de la lista, el ♥ del Carrusel lleva el texto "Lo sé" (si no, solo el ícono). */
+private val ANCHO_CARRUSEL_CON_TEXTO = 340.dp
 
 /** Alto mínimo de una diapositiva: con menos no entra texto entre el título y "Seguir leyendo". */
 private val ALTO_MINIMO = 200.dp

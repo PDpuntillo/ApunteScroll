@@ -52,6 +52,8 @@ class FeedInterceptadoActivity : ComponentActivity() {
                         // Inicio recarga al volver: lo leído acá no reaparece como nuevo.
                         alCerrarConCambios = { app.contenedor.cambiosFuera.value = SystemClock.elapsedRealtime() },
                     ),
+                    app.contenedor.reloj,
+                    app.contenedor.ajustes.preguntasAutomaticas,
                 )
             }
         }

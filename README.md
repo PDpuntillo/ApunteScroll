@@ -9,17 +9,20 @@ Instagram y X. Cuando abres una de esas redes, ApunteScroll la tapa y te muestra
 - Tus apuntes quedan en el teléfono: sin cuentas ni servidor propio. (El OCR de Google, ML Kit,
   envía diagnósticos a Google; ver PLAN.md, sección 10.)
 
-Estado: **F3 (intercepción)**, implementada; F0 a F2 están probadas en una Galaxy S23 y F3
-espera su prueba manual (ver "Probar la intercepción"). De **P1 (publicación)** está hecha la parte
-local: R8 en el release, firma con la clave de subida (sin la clave), licencias, "Acerca de",
-política de privacidad, apunte de ejemplo y borradores para Play Console (ver "Publicar en Google
-Play"). Se crean materias, se importan PDFs, se
-procesan en segundo plano (texto + OCR) y sus tarjetas se scrollean en Inicio en dos estilos:
-Hilo (una tarjeta por publicación) y Carrusel (una sección por publicación, con historias por
-materia), con "lo sé", guardar y el hilo completo de cada sección. Con el servicio de
-accesibilidad activado (y su aviso aceptado), abrir Instagram muestra el Carrusel de apuntes y
-abrir X, el Hilo; para entrar a la red se gana un pase leyendo tarjetas, o se elige "Solo
-recordatorio" o "Reemplazo total". Ver [PLAN.md](PLAN.md).
+Estado: **F4 (repaso y preguntas)**, implementada; F0 a F2 están probadas en una Galaxy S23, y F3
+y F4 esperan su prueba manual (ver "Probar la intercepción" y "Probar el repaso y las
+preguntas"). De **P1 (publicación)** está hecha la parte local: R8 en el release, firma con la
+clave de subida (sin la clave), licencias, "Acerca de", política de privacidad, apunte de ejemplo
+y borradores para Play Console (ver "Publicar en Google Play"). Se crean materias, se importan
+PDFs, se procesan en segundo plano (texto + OCR) y sus tarjetas se scrollean en Inicio en dos
+estilos: Hilo (una tarjeta por publicación) y Carrusel (una sección por publicación, con historias
+por materia), con "lo sé", preguntas, "repasar pronto", guardar y el hilo completo de cada sección.
+El feed mezcla tarjetas nuevas con repasos (Leitner: vuelven a los 1, 3, 7, 16 y 35 días) y
+preguntas, manuales o sacadas de las definiciones del apunte; cuando no queda nada, "Estás al día"
+y el repaso libre. Con el servicio de accesibilidad activado (y su aviso aceptado), abrir Instagram
+muestra el Carrusel de apuntes y abrir X, el Hilo; para entrar a la red se gana un pase leyendo
+tarjetas (o respondiendo preguntas), o se elige "Solo recordatorio" o "Reemplazo total". Ver
+[PLAN.md](PLAN.md).
 
 ---
 
@@ -99,17 +102,17 @@ app/src/main/java/com/apuntescroll/
 ├── ApunteScrollApp.kt   Application y contenedor de dependencias
 ├── datos/               ajustes, repositorio y base de datos Room (bd/)
 ├── pdf/                 copia de PDFs, texto (PdfBox), OCR (ML Kit), worker de procesamiento, rearmado
-├── dominio/             limpieza del texto y corte en tarjetas (Kotlin puro, con pruebas)
-├── feed/                orden del feed, publicaciones y lectura en foco (Kotlin puro, con pruebas)
+├── dominio/             limpieza del texto, corte en tarjetas, repaso (Leitner) y preguntas automáticas (Kotlin puro, con pruebas)
+├── feed/                orden y mezcla del feed, preguntas, publicaciones y lectura en foco (Kotlin puro, con pruebas)
 ├── intercepcion/        servicio de accesibilidad, detector, coordinador y pantalla interceptada
 │   ├── reglas/          clasificación, reglas, freno, motor, pase y estados (Kotlin puro, con pruebas)
 │   └── ui/              pantalla interceptada, aviso y consentimiento, tarjeta de Inicio, Ajustes > Redes
 └── ui/                  MainActivity, navegación, biblioteca, feed, pantallas y tema
 app/src/main/assets/     apunte de ejemplo (apunte-ejemplo.pdf) y licencias (licencias/)
 app/src/debug/           manifiesto solo de debug (la red de prueba)
-app/src/test/            pruebas locales (JUnit) de dominio/, feed/, intercepcion/, del rearmado,
-                         del apunte de ejemplo y de la lista de licencias
-app/schemas/             esquemas de la base (Room), para las migraciones
+app/src/test/            pruebas locales (JUnit) de dominio/, feed/, intercepcion/, del rearmado (con
+                         preguntas), del apunte de ejemplo, de los esquemas de la base y de las licencias
+app/schemas/             esquemas de la base (Room), para las migraciones (va por la 3)
 tools/apunte-ejemplo/    texto y generador del apunte de ejemplo (Python, sin librerías)
 tools/licencias/         generador de la lista de licencias (Python, lee la caché de Gradle)
 docs/                    política de privacidad (GitHub Pages) y borradores para Play Console (play/)
@@ -117,7 +120,13 @@ docs/                    política de privacidad (GitHub Pages) y borradores par
 
 Si se cambia el armado de tarjetas (`dominio/`), hay que subir `ArmadorTarjetas.VERSION`: al
 abrir la app, los PDFs ya procesados se rearman con el texto guardado y conservan el progreso de
-las tarjetas que no cambiaron (PLAN.md, sección 3.4).
+las tarjetas que no cambiaron, y sus preguntas (PLAN.md, sección 3.4). Si se cambia el generador
+de preguntas automáticas, se sube `GeneradorPreguntas.VERSION`: se regeneran las de todos los PDFs,
+conservando el repaso de las que no cambiaron y sin revivir las borradas.
+
+Cada cambio de la base lleva su versión y su migración (`BaseDeDatos`), y el esquema nuevo queda
+en `app/schemas` al compilar. `EsquemaBaseTest` falla si una versión saca o cambia algo, o si
+agrega una columna obligatoria sin valor por defecto.
 
 `PoliticaIntercepcionTest` revisa el XML del servicio de accesibilidad, el manifiesto y el código
 del servicio: si falla, antes de cambiarla hay que revisar el aviso, la declaración de Play
@@ -261,6 +270,61 @@ Anotar el resultado de cada uno en PLAN.md, sección 14.
   ejecuta en segundo plano" (la app lo avisa).
 - Quien instala el APK a mano (no desde Google Play) en Android 13 o más tiene que "Permitir
   ajustes restringidos" antes de poder activar el servicio.
+
+---
+
+## Probar el repaso y las preguntas (F4)
+
+Con la versión **debug** (la release no trae estas ayudas). Anotar el resultado de cada escenario
+en PLAN.md, sección 14.
+
+### Adelantar el reloj
+
+- **Ajustes > Reloj del repaso (solo debug)**: "+1", "+7", "−1" y "Hoy" mueven el reloj que usa
+  el repaso, sin tocar la hora del teléfono (el pase no se entera). Después de cambiarlo, deslizar
+  hacia abajo en Inicio para que el feed se arme con la hora nueva. Los días empiezan a las 4 de la
+  mañana: lo que vuelve "mañana" aparece con "+1" a cualquier hora. Volver a "Hoy" no deshace lo
+  que se marcó adelantado (esas fechas quedan en el futuro).
+- En debug, cada tarjeta y cada pregunta muestran abajo, en chiquito, **"caja N · dd/MM HH:mm"**
+  (cuándo vuelve) o "nueva". Muestra lo marcado en esta sesión al instante.
+- Otra forma, sin la debug: cambiar la fecha del teléfono (Ajustes > Administración general >
+  Fecha y hora, sin "automática") y deslizar hacia abajo en Inicio.
+- Para mirar la base (caja y próximo repaso de cada tarjeta), en PowerShell y con Python (`$adb`
+  como en "Probar la intercepción"):
+
+  ```powershell
+  $copia = "$env:TEMP\apuntescroll-bd"; New-Item -ItemType Directory -Force $copia | Out-Null
+  foreach ($f in "apuntescroll.db", "apuntescroll.db-wal", "apuntescroll.db-shm") { Start-Process $adb -ArgumentList "exec-out run-as com.apuntescroll cat databases/$f" -RedirectStandardOutput "$copia\$f" -NoNewWindow -Wait }
+  python -c "import sqlite3,datetime,sys; c=sqlite3.connect(sys.argv[1]); [print(i, caja, p and datetime.datetime.fromtimestamp(p/1000), t[:60]) for i,caja,p,t in c.execute('select id, caja, proximoRepaso, texto from tarjetas where vecesVista > 0 or caja > 0 order by proximoRepaso')]" "$copia\apuntescroll.db"
+  ```
+
+  (`Start-Process` guarda los bytes tal cual: redirigir con `>` en PowerShell 5.1 rompe el archivo.
+  Con `pregunta` en lugar de `texto` y `from preguntas`, lo mismo para las preguntas.)
+
+### Escenarios
+
+En orden de importancia.
+
+| # | Escenario | Se espera |
+|---|---|---|
+| 1 | **Actualizar sobre la versión anterior** (`adb install -r`, sin desinstalar), con progreso de F2: tarjetas con "lo sé", vistas y guardadas | La app abre sin perder nada (migración 2 → 3). "Actualizando tus tarjetas…" un momento (se generan las preguntas). Las vistas sin marcar salen como repasos; las "lo sé" de hace más de un día, también; las guardadas siguen en Guardadas. |
+| 2 | Leitner con el reloj: "Lo sé" en una nueva → "+1" y actualizar → aparece como repaso → "Lo sé" → la etiqueta dice caja 2 y la fecha de 3 días después. Seguir hasta la caja 5 ("+1" hasta la fecha de cada etiqueta) | Vuelve en 1, 3, 7, 16 y 35 días; antes de esa fecha no aparece, ese día sí. En la caja 5 queda en la 5. |
+| 3 | Pasar de largo un repaso (verlo 2 s sin marcar) y actualizar | No vuelve hoy; con "+1" vuelve, en la misma caja. |
+| 4 | Deshacer: en un repaso de la caja 3, ♥ y ♥ otra vez; ♥ tres veces | Vuelve a la caja 3 con su fecha; tres veces = caja 4 (no 6). En Guardadas, ♥ sobre una sabida la desmarca (caja 0) y otra vez la recupera. |
+| 5 | 🔁 en el Hilo y en una diapositiva del Carrusel; 🔁 otra vez; 🔁 desde el hilo completo; ♥ en la copia | Toast; la tarjeta reaparece unas 10 publicaciones más abajo (lo de arriba no se mueve) y la etiqueta dice caja 0. Otra vez: vuelve como estaba y la copia se va. Desde el hilo, la copia aparece en el feed. ♥ en la copia: caja 1. |
+| 6 | Mezcla: con muchas nuevas y muchos repasos (reloj "+7") | Unas 6 nuevas (secciones enteras, sin partir un carrusel) y unos 4 repasos, alternados; cada 5 publicaciones una ❓. |
+| 7 | 💬 en una tarjeta (Hilo, Carrusel, hilo completo): con respuesta y sin respuesta; vacía | Toast; la ❓ aparece unas 10 publicaciones más abajo. Sin respuesta, "Ver respuesta" muestra la tarjeta. Vacía: "Escribí la pregunta." |
+| 8 | ❓: "Ver respuesta" → "La sabía" → "No la sabía" → "No la sabía" otra vez; ⋮ > Editar; ⋮ > Borrar | Dice cuándo vuelve ("Vuelve mañana", "Vuelve en 3 días"). Cambiar y deshacer no acumula cajas. Editar cambia el texto en el lugar. Borrar pide confirmación y la saca. |
+| 9 | Preguntas automáticas en los dos PDFs reales: después de leer tarjetas, actualizar | Salen ❓ de definiciones de tarjetas ya vistas (una por tarjeta). Anotar cuántas salen y cuántas no son definiciones (falsos positivos) o están mal cortadas. Borrar una: no vuelve al actualizar ni al reabrir. |
+| 10 | Ajustes > Preguntas automáticas: apagar y volver a Inicio | Desaparecen las automáticas (las manuales siguen). Prender: vuelven, con su repaso. |
+| 11 | "Estás al día": con un filtro sin pendientes, y al final del feed | "Estás al día ✓" con "Repaso libre". En el repaso libre: franja arriba con "Salir", tarjetas ya vistas al azar; ver no cambia la etiqueta, "Lo sé" sí. "Volver al feed", "Salir" y cambiar de filtro salen. |
+| 12 | Historias del Carrusel con una materia que solo tiene repasos | Tiene anillo; con TalkBack dice "con repasos pendientes". |
+| 13 | Pantalla interceptada (calculadora de prueba): responder una ❓; todo al día | La pregunta suma 1 al progreso del pase. Al día: "Estás al día con tus apuntes: podés entrar". El repaso libre no sube la meta. |
+| 14 | TalkBack: ♥ sin texto en el Hilo, 💬, 🔁 (estado), la ❓ (título, "Ver respuesta", la respuesta se anuncia, estado de los botones), el diálogo | Todo se lee y se puede usar. |
+| 15 | Letra 2.0 y horizontal: Hilo, Carrusel y la ❓ | El ♥ pierde el texto si no entra; los botones de la ❓ bajan de renglón; nada se superpone. |
+| 16 | Rotar con el diálogo de pregunta a medio escribir y con una respuesta a la vista | Se conserva el texto y la respuesta sigue a la vista. |
+| 17 | Rearmado con preguntas: en una compilación de prueba, subir `ArmadorTarjetas.VERSION` y cambiar algo del armado; instalar encima | Las manuales siguen en su tarjeta si no cambió, o sueltas con la respuesta (o el texto de la tarjeta) si cambió. Las automáticas de tarjetas que no cambiaron conservan su caja. |
+| 18 | Versión release: crear una pregunta, responderla, repaso libre | Igual que en debug (sin la etiqueta de caja ni el reloj). |
 
 ---
 

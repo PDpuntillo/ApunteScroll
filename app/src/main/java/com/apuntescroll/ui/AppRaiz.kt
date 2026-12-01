@@ -284,6 +284,8 @@ private fun feedViewModel(app: ApunteScrollApp): FeedViewModel {
         app.alcance,
         c.procesador.rearmando,
         OpcionesFeed(alCambiarPiel = c.ajustes::cambiarPiel, cambiosFuera = c.cambiosFuera),
+        c.reloj,
+        c.ajustes.preguntasAutomaticas,
     )
 }
 
