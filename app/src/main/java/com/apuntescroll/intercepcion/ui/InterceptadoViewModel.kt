@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.apuntescroll.ApunteScrollApp
 import com.apuntescroll.datos.AjustesIntercepcion
+import com.apuntescroll.feed.clavePasePregunta
 import com.apuntescroll.feed.PielFeed
 import com.apuntescroll.intercepcion.CoordinadorIntercepcion
 import com.apuntescroll.intercepcion.reglas.CalculoPuerta
@@ -109,6 +110,12 @@ class InterceptadoViewModel(
     override fun alMarcarSabidas(tarjetaIds: List<Long>) {
         contador.alMarcarLoSe(tarjetaIds, progreso.value, paseVigente()).forEach(ajustes::sumarAlProgreso)
     }
+
+    /**
+     * Responder una pregunta (F4) cuenta como leer una tarjeta: es estudiar, y la puerta muestra
+     * preguntas entre las tarjetas. Va al progreso con el id negativo (PreguntaFeed.clavePase).
+     */
+    override fun alResponder(preguntaId: Long) = alLeer(clavePasePregunta(preguntaId))
 
     companion object {
         fun fabrica(app: ApunteScrollApp): ViewModelProvider.Factory = viewModelFactory {

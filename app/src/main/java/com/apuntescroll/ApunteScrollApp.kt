@@ -6,8 +6,10 @@ import android.os.StrictMode
 import android.util.Log
 import com.apuntescroll.datos.Ajustes
 import com.apuntescroll.datos.AjustesIntercepcion
+import com.apuntescroll.datos.RelojConDesfase
 import com.apuntescroll.datos.RepositorioApuntes
 import com.apuntescroll.datos.bd.BaseDeDatos
+import com.apuntescroll.dominio.Reloj
 import com.apuntescroll.intercepcion.CoordinadorIntercepcion
 import com.apuntescroll.intercepcion.DetectorAccesibilidad
 import com.apuntescroll.intercepcion.DetectorDeApps
@@ -71,6 +73,9 @@ class Contenedor(app: ApunteScrollApp) {
     val programador = ProgramadorProcesamiento(app)
     val procesador by lazy { ProcesadorDocumentos(bd, archivos, ajustes) }
     val repositorio by lazy { RepositorioApuntes(bd, archivos, programador) }
+
+    /** La hora del repaso espaciado (F4). En debug se puede adelantar desde Ajustes. */
+    val reloj: Reloj = if (BuildConfig.DEBUG) RelojConDesfase(ajustes) else Reloj.SISTEMA
 
     // Intercepción (F3). La red de prueba (calculadora) existe solo en debug.
     val catalogoRedes = CatalogoRedes(Redes.CONOCIDAS + if (BuildConfig.DEBUG) Redes.DE_PRUEBA else emptyList())

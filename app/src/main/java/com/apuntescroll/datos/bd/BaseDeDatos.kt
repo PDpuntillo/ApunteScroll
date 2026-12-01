@@ -7,12 +7,14 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [Materia::class, Documento::class, PaginaTexto::class, Seccion::class, Tarjeta::class],
-    version = 2,
+    entities = [Materia::class, Documento::class, PaginaTexto::class, Seccion::class, Tarjeta::class, Pregunta::class],
+    version = 3,
     exportSchema = true,
     autoMigrations = [
         // 2: versionArmado y largoArmado en documentos (para rearmar con un armado nuevo).
         AutoMigration(from = 1, to = 2),
+        // 3: tabla de preguntas (F4) y versionPreguntas en documentos. Solo agrega: no toca lo que había.
+        AutoMigration(from = 2, to = 3),
     ],
 )
 abstract class BaseDeDatos : RoomDatabase() {
@@ -20,6 +22,7 @@ abstract class BaseDeDatos : RoomDatabase() {
     abstract fun documentos(): DocumentoDao
     abstract fun paginas(): PaginaDao
     abstract fun tarjetas(): TarjetaDao
+    abstract fun preguntas(): PreguntaDao
 
     companion object {
         fun crear(context: Context): BaseDeDatos =

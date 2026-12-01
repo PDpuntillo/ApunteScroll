@@ -278,10 +278,11 @@ private fun PuertaConEstado(
 ) {
     val estado by feed.estado.collectAsStateWithLifecycle()
     val marcas by feed.marcas.collectAsStateWithLifecycle()
+    val marcasPreguntas by feed.marcasPreguntas.collectAsStateWithLifecycle()
     val progreso by interceptado.progreso.collectAsStateWithLifecycle()
     val config by interceptado.config.collectAsStateWithLifecycle()
     var ahora by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    val disponibles = remember(estado, marcas, progreso) { feed.disponiblesSin(progreso.ids) }
+    val disponibles = remember(estado, marcas, marcasPreguntas, progreso) { feed.disponiblesSin(progreso.ids) }
     val puerta = remember(estado, disponibles, progreso, config, ahora) { interceptado.puerta(estado, disponibles, ahora) }
 
     val intervalo = when {

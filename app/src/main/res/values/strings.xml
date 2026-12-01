@@ -36,9 +36,9 @@
     <string name="feed_filtro_todas">Todas</string>
     <string name="feed_filtro_guardadas">Guardadas</string>
     <string name="feed_al_dia_titulo">Estás al día</string>
-    <string name="feed_al_dia_fin">Ya pasaste por todas las tarjetas nuevas. Las que todavía no sabés vuelven cuando empezás de nuevo.</string>
-    <string name="feed_al_dia_sin_pendientes">No quedan tarjetas para ver acá: las marcaste todas como sabidas.</string>
-    <string name="feed_volver_a_empezar">Empezar de nuevo</string>
+    <string name="feed_al_dia_fin">Ya pasaste por lo nuevo y por los repasos de hoy. Lo que viste vuelve mañana, y lo que marcaste con «Lo sé», más adelante.</string>
+    <string name="feed_al_dia_sin_pendientes">No te quedan tarjetas nuevas ni repasos para hoy.</string>
+    <string name="feed_actualizar">Actualizar</string>
     <string name="feed_fin_guardadas_titulo">Son todas tus guardadas</string>
     <string name="feed_fin_guardadas">Para guardar más, tocá el marcador en cualquier tarjeta del feed.</string>
     <string name="feed_ver_todas">Ver todas las materias</string>
@@ -50,11 +50,52 @@
     <string name="feed_accion_lo_se">Marcar como sabida</string>
     <string name="feed_seguir_leyendo">Seguir leyendo</string>
     <string name="feed_historia_con_nuevas">%1$s, con tarjetas nuevas</string>
+    <string name="feed_historia_con_repasos">%1$s, con repasos pendientes</string>
     <string name="feed_cambiar_a_carrusel">Ver como carrusel</string>
     <string name="feed_cambiar_a_hilo">Ver como hilo</string>
     <string name="feed_hay_nuevas">Hay tarjetas nuevas</string>
     <string name="feed_rearmando">Actualizando tus tarjetas…</string>
     <string name="feed_rearmando_detalle">La app mejoró cómo arma las tarjetas: se vuelven a armar tus PDFs. Lo que ya marcaste se conserva.</string>
+    <!-- Repaso y preguntas (F4) -->
+    <string name="feed_repasar_pronto">Repasar pronto</string>
+    <string name="feed_estado_repasar">Marcada para repasar pronto</string>
+    <string name="feed_repasar_toast">La vas a ver de nuevo un poco más abajo.</string>
+    <string name="feed_crear_pregunta">Crear una pregunta</string>
+    <string name="feed_repaso_libre">Repaso libre</string>
+    <string name="feed_repaso_libre_explicacion">Tarjetas que ya viste, al azar. Tu repaso solo cambia con lo que marques.</string>
+    <string name="feed_repaso_libre_salir">Salir</string>
+    <string name="feed_repaso_libre_fin_titulo">Terminaste el repaso libre</string>
+    <string name="feed_repaso_libre_fin">Lo que no marcaste sigue igual en tu repaso.</string>
+    <string name="feed_repaso_libre_vacio">Todavía no viste ninguna tarjeta acá.</string>
+    <string name="feed_repaso_libre_volver">Volver al feed</string>
+    <string name="pregunta_etiqueta_manual">Tu pregunta</string>
+    <string name="pregunta_etiqueta_definicion">Pregunta</string>
+    <string name="pregunta_etiqueta_completar">Completá el espacio</string>
+    <string name="pregunta_detalle_automatica">Automática · %1$s</string>
+    <string name="pregunta_ver_respuesta">Ver respuesta</string>
+    <string name="pregunta_respuesta">Respuesta</string>
+    <string name="pregunta_la_sabia">La sabía</string>
+    <string name="pregunta_no_la_sabia">No la sabía</string>
+    <string name="pregunta_elegida">Elegida</string>
+    <string name="pregunta_vuelve_manana">Vuelve mañana.</string>
+    <plurals name="pregunta_vuelve_en_dias">
+        <item quantity="one">Vuelve en %d día.</item>
+        <item quantity="other">Vuelve en %d días.</item>
+    </plurals>
+    <string name="pregunta_opciones">Opciones de la pregunta</string>
+    <string name="pregunta_editar">Editar</string>
+    <string name="pregunta_borrar">Borrar pregunta</string>
+    <string name="pregunta_nueva_titulo">Nueva pregunta</string>
+    <string name="pregunta_editar_titulo">Editar pregunta</string>
+    <string name="pregunta_campo">Pregunta</string>
+    <string name="pregunta_campo_ejemplo">¿Qué mide la elasticidad?</string>
+    <string name="pregunta_campo_respuesta">Respuesta (opcional)</string>
+    <string name="pregunta_respuesta_ayuda">Si la dejás vacía, la respuesta es la tarjeta.</string>
+    <string name="pregunta_vacia">Escribí la pregunta.</string>
+    <string name="pregunta_guardada">Guardamos tu pregunta: aparece un poco más abajo.</string>
+    <string name="pregunta_borrar_titulo">¿Borrar esta pregunta?</string>
+    <string name="pregunta_borrar_manual">Se borra la pregunta que escribiste. No se puede deshacer.</string>
+    <string name="pregunta_borrar_automatica">No va a volver a aparecer. Si no querés ninguna automática, apagalas en Ajustes.</string>
     <string name="hilo_no_existe_titulo">Esta sección ya no está</string>
     <string name="hilo_no_existe">El PDF se borró o sus tarjetas se volvieron a armar.</string>
 
@@ -159,6 +200,20 @@
     <string name="ajustes_largo_corta">Corta (300 caracteres)</string>
     <string name="ajustes_largo_media">Media (450 caracteres)</string>
     <string name="ajustes_largo_larga">Larga (600 caracteres)</string>
+    <string name="ajustes_preguntas_titulo">Preguntas</string>
+    <string name="ajustes_preguntas_automaticas">Preguntas automáticas</string>
+    <string name="ajustes_preguntas_automaticas_detalle">Arma preguntas con las definiciones de tus apuntes («El costo marginal es…»). Las podés borrar de a una desde el feed. Las que escribís vos aparecen siempre.</string>
+    <!-- Solo debug (PantallaAjustes.SeccionRelojDepuracion) -->
+    <string name="ajustes_reloj_titulo">Reloj del repaso (solo debug)</string>
+    <string name="ajustes_reloj_explicacion">Adelanta el reloj del repaso para probar cuándo vuelven las tarjetas y las preguntas. Después de cambiarlo, deslizá hacia abajo en Inicio para actualizar. Volver a hoy no deshace lo que marcaste con el reloj adelantado.</string>
+    <string name="ajustes_reloj_hoy">Reloj en hoy</string>
+    <string name="ajustes_reloj_volver">Hoy</string>
+    <plurals name="ajustes_reloj_dias">
+        <item quantity="one">Reloj adelantado %d día</item>
+        <item quantity="other">Reloj adelantado %d días</item>
+    </plurals>
+    <string name="debug_repaso" translatable="false">caja %1$d · %2$s</string>
+    <string name="debug_repaso_nueva" translatable="false">nueva</string>
     <string name="ajustes_version">Versión %1$s</string>
     <string name="ajustes_acerca">Acerca de ApunteScroll</string>
 
@@ -244,7 +299,7 @@
         <item quantity="one">%1$d de %2$d tarjeta leída</item>
         <item quantity="other">%1$d de %2$d tarjetas leídas</item>
     </plurals>
-    <string name="puerta_pase_como_cuenta">Una tarjeta cuenta cuando la leés unos segundos, o cuando la marcás «Lo sé» después de verla.</string>
+    <string name="puerta_pase_como_cuenta">Una tarjeta cuenta cuando la leés unos segundos, o cuando la marcás «Lo sé» después de verla. Responder una pregunta también cuenta.</string>
     <string name="puerta_pase_listo">¡Listo! Ganaste %1$d min de redes.</string>
     <string name="puerta_pase_sin_tarjetas">Todavía no tenés tarjetas para estudiar: podés entrar.</string>
     <string name="puerta_pase_al_dia">Estás al día con tus apuntes: podés entrar.</string>
@@ -316,7 +371,7 @@
     <string name="ajustes_pase_titulo">Pase</string>
     <string name="ajustes_pase_tarjetas">Tarjetas para ganarlo</string>
     <string name="ajustes_pase_minutos">Minutos que dura</string>
-    <string name="ajustes_pase_explicacion">El pase sirve para todas las redes en «Pase por tarjetas». Una tarjeta cuenta cuando la leés unos segundos en la pantalla de apuntes, o cuando la marcás «Lo sé» después de verla. Cuando se termina, tus apuntes vuelven enseguida. Si reiniciás el teléfono, el pase se termina.</string>
+    <string name="ajustes_pase_explicacion">El pase sirve para todas las redes en «Pase por tarjetas». Una tarjeta cuenta cuando la leés unos segundos en la pantalla de apuntes, o cuando la marcás «Lo sé» después de verla; responder una pregunta también cuenta. Cuando se termina, tus apuntes vuelven enseguida. Si reiniciás el teléfono, el pase se termina.</string>
     <string name="ajustes_pase_activo">Pase activo hasta las %1$s</string>
     <string name="ajustes_pase_terminar">Terminar ahora</string>
     <string name="ajustes_redes_otra_app">Si usás otra app que bloquea Instagram o X, sacalas de su lista: si no, las dos apps se van a pelear por la pantalla.</string>

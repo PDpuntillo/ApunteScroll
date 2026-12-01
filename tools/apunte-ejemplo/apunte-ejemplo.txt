@@ -5,7 +5,7 @@
 
 Este PDF viene con ApunteScroll para que veas cómo funciona antes de importar tus propios apuntes. La app leyó su texto, lo limpió y lo cortó en tarjetas: cada título numerado se convirtió en una sección del feed.
 
-Podés marcar una tarjeta con «Lo sé» cuando ya la sabés, guardarla para leerla después o tocar el número de página para ver la página original del PDF. Cuando quieras, lo borrás desde la Biblioteca como cualquier otro apunte.
+Podés marcar una tarjeta con «Lo sé» cuando ya la sabés, guardarla para leerla después o tocar el número de página para ver la página original del PDF. Con el globo de diálogo te escribís una pregunta sobre la tarjeta, y con las flechas pedís que vuelva a aparecer un poco más abajo. Cuando quieras, lo borrás desde la Biblioteca como cualquier otro apunte.
 
 # 2. Leer no es lo mismo que recordar
 
@@ -23,7 +23,7 @@ El esfuerzo de recordar es justamente lo que ayuda a fijar lo que estudiaste. Eq
 
 # 3. El repaso espaciado
 
-Lo que estudiás se olvida rápido al principio y más despacio después. Si repasás cuando estás por olvidarte, el recuerdo dura cada vez más. Por eso conviene repartir el estudio en varias sesiones cortas en lugar de concentrarlo todo en la noche anterior al examen.
+El repaso espaciado es una forma de estudiar que reparte los repasos de un tema en sesiones cada vez más separadas. Lo que estudiás se olvida rápido al principio y más despacio después. Si repasás cuando estás por olvidarte, el recuerdo dura cada vez más. Por eso conviene repartir el estudio en varias sesiones cortas en lugar de concentrarlo todo en la noche anterior al examen.
 
 Una forma simple de organizar los repasos es usar cajas, como en el sistema de Leitner:
 
@@ -31,7 +31,7 @@ Una forma simple de organizar los repasos es usar cajas, como en el sistema de L
 - Cada vez que una tarjeta te sale bien, pasa a la caja siguiente y vuelve más tarde: a los tres días, a la semana, a las dos semanas.
 - Si una tarjeta te sale mal, vuelve a la primera caja.
 
-ApunteScroll usa esa idea: cuando marcás una tarjeta con «Lo sé», tarda más en volver a aparecer en tu feed.
+ApunteScroll usa esa idea: cuando marcás una tarjeta con «Lo sé», tarda más en volver a aparecer en tu feed. Cada tanto, el feed también te pregunta por lo que ya leíste.
 
 # 4. Mezclar temas
 

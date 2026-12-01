@@ -112,8 +112,12 @@ class ProgresoPaseTest {
         assertEquals(p, ProgresoPase.desdeTexto(p.aTexto()))
     }
 
+    private val ahora = 1_000_000_000L
+    private val manana = ahora + 86_400_000L
+
     private fun tarjeta(id: Long, sabida: Boolean) = TarjetaFeed(
-        id = id, texto = "t$id", pagina = 1, ordenTarjeta = 0, caja = if (sabida) 1 else 0, vecesVista = 0,
+        id = id, texto = "t$id", pagina = 1, ordenTarjeta = 0, caja = if (sabida) 1 else 0,
+        proximoRepaso = if (sabida) manana else null, vecesVista = 0,
         ultimaVista = null, guardada = false, documentoId = 1, tituloDocumento = "D", seccionId = id,
         ordenSeccion = 0, tituloSeccion = null, paginaInicioSeccion = 1, materiaId = 1, nombreMateria = "M",
         emoji = "📘", color = ColorMateria.entries.first(),
@@ -121,14 +125,40 @@ class ProgresoPaseTest {
 
     @Test
     fun `marcar lo se sin ver no baja el objetivo`() {
-        // Quedan 5 por estudiar al cargar. Marcar "lo sé" en 4 (sin leerlas) no las saca de la meta.
+        // Quedan 5 por estudiar al cargar. Marcar "lo sé" en 4 (sin leerlas) no las saca de la meta:
+        // estaban pendientes cuando se tocaron.
         val alCargar = (1L..5L).map { tarjeta(it, sabida = false) } + tarjeta(6, sabida = true)
         val progreso = ProgresoPase(setOf(1))
-        val antes = progreso.objetivo(15, ArmadorFeed.disponibles(alCargar, emptySet(), progreso.ids))
-        val trasMarcar = alCargar.map { if (it.id in 2L..5L) it.copy(caja = 1) else it }
-        val despues = progreso.objetivo(15, ArmadorFeed.disponibles(trasMarcar, setOf(2, 3, 4, 5), progreso.ids))
+        val antes = progreso.objetivo(15, ArmadorFeed.disponibles(alCargar, emptyList(), emptySet(), progreso.ids, ahora))
+        val trasMarcar = alCargar.map { if (it.id in 2L..5L) it.copy(caja = 1, proximoRepaso = manana) else it }
+        val despues = progreso.objetivo(15, ArmadorFeed.disponibles(trasMarcar, emptyList(), setOf(2, 3, 4, 5), progreso.ids, ahora))
         assertEquals(5, antes)
         assertEquals(antes, despues)
+    }
+
+    @Test
+    fun `ver sin leer tampoco baja el objetivo pero lo que no estaba pendiente no lo sube`() {
+        // Ver una tarjeta la pasa para mañana: sigue contando porque estaba pendiente al tocarla.
+        val alCargar = (1L..3L).map { tarjeta(it, sabida = false) } + tarjeta(4, sabida = true)
+        val vistas = alCargar.map { if (it.id == 2L) it.copy(vecesVista = 1, proximoRepaso = manana) else it }
+        assertEquals(3, ArmadorFeed.disponibles(vistas, emptyList(), setOf(2), emptySet(), ahora))
+        // La 4 se sabía (no estaba pendiente): tocarla en el repaso libre no la anota en las tocadas
+        // (FeedViewModel solo anota las que estaban pendientes), así que no sube la meta.
+        assertFalse(com.apuntescroll.dominio.SesionRepaso.desde(alCargar[3].repaso, ahora).pendienteAntes)
+    }
+
+    @Test
+    fun `las preguntas pendientes cuentan y las respondidas salen por su clave`() {
+        val tarjetas = listOf(tarjeta(1, sabida = false))
+        val p = com.apuntescroll.feed.PreguntaFeed(
+            id = 7, tarjetaId = 1, documentoId = 1, tipo = com.apuntescroll.dominio.TipoPregunta.MANUAL,
+            pregunta = "¿?", respuesta = null, caja = 0, proximoRepaso = null, textoTarjeta = "t1", vistasTarjeta = 1,
+            pagina = 1, seccionId = 1, ordenSeccion = 0, ordenTarjeta = 0, tituloDocumento = "D", materiaId = 1,
+            nombreMateria = "M", emoji = "📘", color = ColorMateria.entries.first(),
+        )
+        assertEquals(2, ArmadorFeed.disponibles(tarjetas, listOf(p), emptySet(), emptySet(), ahora))
+        assertEquals(1, ArmadorFeed.disponibles(tarjetas, listOf(p), emptySet(), setOf(p.clavePase), ahora))
+        assertEquals(-7L, p.clavePase)
     }
 }
 
