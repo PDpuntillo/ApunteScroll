@@ -19,6 +19,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** PDF ya copiado a la carpeta de la app, todavía sin materia. */
@@ -26,12 +28,18 @@ data class PdfPreparado(val titulo: String, val archivo: String)
 
 data class Preparacion(val pdfs: List<PdfPreparado>, val fallidos: Int)
 
+/** Resultado de [RepositorioApuntes.importarEjemplo]. */
+enum class ResultadoEjemplo { IMPORTADO, YA_ESTABA, ERROR }
+
 /** Punto único de acceso a materias, documentos y tarjetas para las pantallas. */
 class RepositorioApuntes(
     private val bd: BaseDeDatos,
     private val archivos: ArchivosPdf,
     private val programador: ProgramadorProcesamiento,
 ) {
+
+    /** Para que dos toques seguidos en "Probar con un apunte de ejemplo" no lo importen dos veces. */
+    private val candadoEjemplo = Mutex()
 
     fun materias(): Flow<List<MateriaConResumen>> = bd.materias().observarConResumen()
 
@@ -161,6 +169,35 @@ class RepositorioApuntes(
         return if (registrar(preparacion.pdfs, materiaId)) preparacion.fallidos else uris.size
     }
 
+    /**
+     * "Probar con un apunte de ejemplo" (P1, Inicio y Biblioteca vacías): copia el PDF de ejemplo de
+     * los assets y lo registra en la materia [MATERIA_EJEMPLO] (la crea si no existe) por el flujo
+     * de siempre, así lo procesa el mismo worker que a cualquier PDF. Si ya está (por el título),
+     * no lo importa de nuevo; el candado evita que dos toques seguidos lo importen dos veces.
+     */
+    suspend fun importarEjemplo(): ResultadoEjemplo = candadoEjemplo.withLock {
+        if (bd.documentos().contarConTitulo(TITULO_EJEMPLO) > 0) return@withLock ResultadoEjemplo.YA_ESTABA
+        val pdf = try {
+            PdfPreparado(titulo = TITULO_EJEMPLO, archivo = archivos.copiarAsset(ArchivosPdf.ASSET_EJEMPLO))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "No se pudo copiar el apunte de ejemplo", e)
+            return@withLock ResultadoEjemplo.ERROR
+        }
+        val materiaId = try {
+            bd.materias().porNombre(MATERIA_EJEMPLO)?.id ?: crearMateria(MATERIA_EJEMPLO, COLOR_EJEMPLO, EMOJI_EJEMPLO)
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { descartar(listOf(pdf)) }
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "No se pudo crear la materia del apunte de ejemplo", e)
+            descartar(listOf(pdf))
+            return@withLock ResultadoEjemplo.ERROR
+        }
+        if (registrar(listOf(pdf), materiaId)) ResultadoEjemplo.IMPORTADO else ResultadoEjemplo.ERROR
+    }
+
     suspend fun borrarDocumento(documento: Documento) {
         limpiarArchivo(documento)
         bd.documentos().borrar(documento)
@@ -191,8 +228,15 @@ class RepositorioApuntes(
         archivos.borrar(documento.archivo)
     }
 
-    private companion object {
-        const val TAG = "RepositorioApuntes"
-        const val UN_DIA_MS = 24 * 60 * 60 * 1000L
+    companion object {
+        private const val TAG = "RepositorioApuntes"
+
+        /** Así se reconoce el apunte de ejemplo ya importado (los documentos no se renombran). */
+        const val TITULO_EJEMPLO = "Cómo estudiar mejor (ejemplo)"
+        const val MATERIA_EJEMPLO = "Ejemplo"
+        val COLOR_EJEMPLO = ColorMateria.AMBAR
+        const val EMOJI_EJEMPLO = "💡"
+
+        private const val UN_DIA_MS = 24 * 60 * 60 * 1000L
     }
 }

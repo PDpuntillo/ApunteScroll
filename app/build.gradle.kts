@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -5,6 +7,16 @@ plugins {
     id("com.google.devtools.ksp")
     id("androidx.room")
 }
+
+// Clave de subida para Google Play (P1). Sus datos van en keystore.properties, en la raíz del repo,
+// que nunca se sube (.gitignore): storeFile, storePassword, keyAlias y keyPassword. Si el archivo
+// no está, el release se arma sin firmar, como antes (README, "Firmar para Google Play").
+val propiedadesFirma: Properties? = rootProject.file("keystore.properties").takeIf { it.isFile }?.let { archivo ->
+    Properties().apply { archivo.inputStream().use { load(it) } }
+}
+
+fun Properties.obligatoria(clave: String): String =
+    getProperty(clave)?.takeIf { it.isNotBlank() } ?: error("Falta «$clave» en keystore.properties")
 
 android {
     namespace = "com.apuntescroll"
@@ -28,9 +40,25 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        if (propiedadesFirma != null) {
+            create("subida") {
+                // Ruta absoluta o relativa a la raíz del repo. Conviene que esté fuera del repo.
+                storeFile = rootProject.file(propiedadesFirma.obligatoria("storeFile"))
+                storePassword = propiedadesFirma.obligatoria("storePassword")
+                keyAlias = propiedadesFirma.obligatoria("keyAlias")
+                keyPassword = propiedadesFirma.obligatoria("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: achica y ofusca el código y saca los recursos que no se usan (P1). Las reglas
+            // propias van en proguard-rules.pro; las de las librerías vienen con cada una.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (propiedadesFirma != null) signingConfig = signingConfigs.getByName("subida")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

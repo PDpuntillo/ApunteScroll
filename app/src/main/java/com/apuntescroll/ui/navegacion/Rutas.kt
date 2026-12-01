@@ -35,7 +35,21 @@ data class RutaPagina(val documentoId: Long, val pagina: Int)
 data object RutaPerfil
 
 @Serializable
+data object GrafoAjustes
+
+@Serializable
 data object RutaAjustes
+
+/** "Acerca de ApunteScroll" (P1). */
+@Serializable
+data object RutaAcercaDe
+
+@Serializable
+data object RutaLicencias
+
+/** El texto de una licencia: el id de TipoLicencia, o ID_AVISOS_GOOGLE. */
+@Serializable
+data class RutaTextoLicencia(val id: String)
 
 /** El aviso y consentimiento de la intercepción (F3): pantalla propia, sin la barra de abajo. */
 @Serializable

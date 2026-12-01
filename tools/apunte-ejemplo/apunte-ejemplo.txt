@@ -1,0 +1,62 @@
+@encabezado ApunteScroll – Apunte de ejemplo
+@pie Página {n} de {total}
+
+# 1. Qué es este apunte
+
+Este PDF viene con ApunteScroll para que veas cómo funciona antes de importar tus propios apuntes. La app leyó su texto, lo limpió y lo cortó en tarjetas: cada título numerado se convirtió en una sección del feed.
+
+Podés marcar una tarjeta con «Lo sé» cuando ya la sabés, guardarla para leerla después o tocar el número de página para ver la página original del PDF. Cuando quieras, lo borrás desde la Biblioteca como cualquier otro apunte.
+
+# 2. Leer no es lo mismo que recordar
+
+Releer un apunte varias veces da la sensación de que ya lo sabés, porque el texto se vuelve familiar. Pero reconocer algo cuando lo tenés adelante es mucho más fácil que recordarlo sin ayuda, que es lo que te piden en un examen.
+
+La práctica de recuperación consiste en intentar recordar antes de volver a mirar. Algunas formas de hacerla:
+
+- Leé el título de una sección y tratá de explicar con tus palabras qué dice, antes de leerla.
+- Tapá la resolución de un ejercicio que ya hiciste y resolvelo de nuevo.
+- Escribí de memoria un resumen corto y después comparalo con el apunte.
+
+El esfuerzo de recordar es justamente lo que ayuda a fijar lo que estudiaste. Equivocarte también sirve: te muestra qué tenés que repasar.
+
+@pagina
+
+# 3. El repaso espaciado
+
+Lo que estudiás se olvida rápido al principio y más despacio después. Si repasás cuando estás por olvidarte, el recuerdo dura cada vez más. Por eso conviene repartir el estudio en varias sesiones cortas en lugar de concentrarlo todo en la noche anterior al examen.
+
+Una forma simple de organizar los repasos es usar cajas, como en el sistema de Leitner:
+
+- Las tarjetas nuevas van a la primera caja y se repasan al día siguiente.
+- Cada vez que una tarjeta te sale bien, pasa a la caja siguiente y vuelve más tarde: a los tres días, a la semana, a las dos semanas.
+- Si una tarjeta te sale mal, vuelve a la primera caja.
+
+ApunteScroll usa esa idea: cuando marcás una tarjeta con «Lo sé», tarda más en volver a aparecer en tu feed.
+
+# 4. Mezclar temas
+
+Estudiar un solo tema durante horas parece más ordenado, pero mezclar temas parecidos en la misma sesión te obliga a darte cuenta de cuándo corresponde usar cada idea. Eso se parece más a lo que pasa en un examen, donde las preguntas no vienen ordenadas por unidad.
+
+Si tenés varias materias, el feed las va alternando. Si querés concentrarte en una sola, elegila en la fila de materias de arriba del Carrusel o en el menú del Hilo.
+
+@pagina
+
+# 5. Cómo sumar tus apuntes
+
+Para convertir tus propios PDFs en tarjetas:
+
+- Andá a la Biblioteca y tocá «Importar PDF».
+- Elegí uno o varios PDFs y la materia a la que van.
+- Esperá a que se procesen. Las páginas escaneadas se leen con reconocimiento de texto en el teléfono, y eso puede tardar unos minutos.
+
+Las tarjetas aparecen en Inicio, con dos estilos: el Hilo, con una tarjeta por publicación, y el Carrusel, con una sección por publicación que se desliza de costado. Tus PDFs y tus tarjetas quedan guardados en tu teléfono.
+
+# 6. Tus apuntes antes que tus redes
+
+Si querés, ApunteScroll puede aparecer cuando abrís Instagram o X y mostrarte tus tarjetas primero. Para eso usa el servicio de accesibilidad de Android, que solo le avisa el nombre de la app que pasa a la pantalla. Antes de activarlo, la app te muestra un aviso con todo lo que lee y lo que guarda, y lo podés apagar cuando quieras desde Ajustes.
+
+Hay tres modos: ganar un pase de unos minutos leyendo tarjetas, un recordatorio que te deja entrar igual a los pocos segundos, o reemplazar la red por tus apuntes.
+
+# 7. Para terminar
+
+Ningún método reemplaza entender lo que estudiás. Usá las tarjetas para repasar seguido, y volvé al apunte completo o a la página original cuando algo no te cierre. ¡Éxitos con tus materias!

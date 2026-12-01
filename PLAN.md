@@ -6,8 +6,9 @@ apuntes en vez del feed real. Se publica en **Google Play**.
 
 > Estado: **F0 (base), F1 (PDF → tarjetas) y F2 (feed) implementadas y probadas en la S23**
 > con un PDF digital (65 páginas) y un libro escaneado (176 páginas). **F3 (intercepción)
-> implementada**, con sus pruebas locales; falta la prueba manual en la S23 (sección 14). Lo
-> demás es el plan para las fases siguientes.
+> implementada**, con sus pruebas locales; falta la prueba manual en la S23 (sección 14). De
+> **P1** está hecha la parte local (sección 11); falta lo que depende de ti y de la S23. Lo demás
+> es el plan para las fases siguientes.
 
 ---
 
@@ -363,7 +364,7 @@ com.apuntescroll
 ├── intercepcion/  servicio de accesibilidad, detector, coordinador y pantalla interceptada
 │   ├── reglas/    Kotlin puro y probado: clasificación, reglas, freno, motor, pase, puerta, estados
 │   └── ui/        pantalla interceptada, aviso y consentimiento, tarjeta de Inicio, Ajustes > Redes
-└── ui/            MainActivity, navegación, biblioteca, feed (Hilo/Carrusel), perfil, ajustes
+└── ui/            MainActivity, navegación, biblioteca, feed (Hilo/Carrusel), perfil, ajustes, acerca de y licencias
 ```
 
 ### Modelo de datos (Room)
@@ -396,6 +397,8 @@ de la base como red de seguridad y cada cambio lleva su migración.
   pide de más (contenido de ventanas, gestos, `packageNames`, permisos), si el servicio usa algo
   del evento además del paquete o si se renombra: si falla, hay que revisar el aviso, la
   declaración y el video.
+- P1: `ApunteEjemploTest` lee el PDF de ejemplo (sin PdfBox) y lo pasa por el armado;
+  `LicenciasTest` compara la lista de licencias con `app/build.gradle.kts`.
 - Extracción, OCR y pantallas: pruebas a mano en la S23 con un PDF digital y uno escaneado.
 
 ---
@@ -415,7 +418,7 @@ de la base como red de seguridad y cada cambio lleva su migración.
 | **Formato** | Android App Bundle (`.aab`), firmado con una clave de subida que se guarda **fuera del repo**; Google firma la versión final (Play App Signing). |
 | **Páginas de memoria de 16 KB** | Las apps con target 35 o más tienen que soportarlas en dispositivos de 64 bits. PdfBox es Java puro; para ML Kit se usa la variante de Play services. Se comprueba en el *App Bundle Explorer* de Play Console ("Supports 16 KB"). |
 | **Accesibilidad** (no es una herramienta de accesibilidad) | No se puede marcar `isAccessibilityTool`. Hace falta: (1) **declaración en Play Console**: se marca "Funcionalidades de la app" y se responde **No** a recopilar o compartir datos con la API (nada sale del teléfono), más un **video** (10.2); (2) mencionar el uso de accesibilidad en la **ficha** de Play, nombrando las redes solo de forma descriptiva: "ApunteScroll usa la API de servicios de accesibilidad solo para detectar cuándo abres las redes sociales que elegiste y mostrarte tus apuntes en su lugar. No lee el contenido de la pantalla y esa información no sale de tu teléfono. ApunteScroll no está afiliada a esas redes.", con el mensaje del último minuto de pase en la descripción; (3) el **aviso y consentimiento** dentro de la app (sección 7); (4) explicar por qué no alcanza una API más acotada (10.3): el formulario de una app que no es herramienta no tiene un campo para eso, así que el argumento va en la ficha y, si hace falta, en una apelación. Si cambia el uso, se vuelve a declarar. |
-| **Política de privacidad** | URL pública. Se publica desde este repo con GitHub Pages (`docs/privacidad.md`), con una sección de accesibilidad que dice lo mismo que el aviso, y un enlace dentro de la app (`url_privacidad`, vacío hasta P1: el enlace no se muestra). |
+| **Política de privacidad** | URL pública. Se publica desde este repo con GitHub Pages (`docs/privacidad.md`, `https://pdpuntillo.github.io/ApunteScroll/privacidad`), con una sección de accesibilidad que dice lo mismo que el aviso, y un enlace dentro de la app (`url_privacidad`): en el aviso, en Ajustes > Redes y en Ajustes > Acerca de. Tiene que nombrar a la app y dar un contacto (`[CORREO DE CONTACTO]`, a completar). |
 | **Seguridad de los datos** | Formulario en Play Console. Los apuntes no salen del teléfono, pero **ML Kit (variante de Play services) envía a Google** información del dispositivo y de la app, métricas de rendimiento y códigos de error, con identificadores del dispositivo y de la instalación, para diagnóstico y analítica ([divulgación de ML Kit](https://developers.google.com/ml-kit/android-data-disclosure)). Respuestas: recopila datos **sí** (por el SDK); tipos "ID del dispositivo u otros" y "Información y rendimiento de la app > Diagnóstico"; se comparten **no**; finalidad analítica; cifrados en tránsito; no opcionales. Revisar la página de ML Kit al completar el formulario, porque cambia con cada versión. La política de privacidad tiene que decir lo mismo. |
 | **Contenido de la app** | Cuestionario de clasificación por edad, público objetivo **mayores de 18** (universitarios; evita la política de Familias), sin anuncios. |
 | **Marcas y suplantación** | Nombre e ícono propios. Sin logos, colores ni capturas de Instagram o X. En la ficha, las redes se nombran solo de forma descriptiva ("cuando abres tus redes sociales…"), nunca como si fuera una app oficial. |
@@ -525,7 +528,7 @@ Cada fase termina con una versión que se puede instalar y probar en la S23.
 | **F1. PDF → tarjetas** ✅ | Materias, importar PDFs, worker con texto + OCR, limpieza y corte, biblioteca con progreso, lista de tarjetas por documento, ver la página original. | Un PDF digital y uno escaneado tuyos quedan en tarjetas legibles ✓ (65 páginas → 423 tarjetas; libro escaneado de 176 páginas → 3102 tarjetas, OCR en unos 2 min). |
 | **F2. Feed** ✅ | Pieles Hilo y Carrusel, "lo sé", guardar, marcar vistas, historias/filtro por materia, hilo completo de una sección, rearmado cuando cambia el armado. | Scrolleas tus apuntes en los dos estilos ✓. |
 | **F3. Intercepción** | Servicio de accesibilidad, aviso y consentimiento, pantalla interceptada, modos y pases. Implementada (falta la prueba en la S23). | Abrir Instagram muestra el Carrusel y abrir X muestra el Hilo, y los escenarios de la prueba manual (README, "Probar la intercepción") están anotados en la sección 14. |
-| **P1. Publicación (prueba)** | Clave de subida, activar R8 en la versión release (y probarla con un PDF digital y uno escaneado), pantalla de licencias de código abierto, política de privacidad (y su URL en la app, `url_privacidad`), ficha, formularios de Play Console, declaración y video, prueba cerrada. Además, **antes de la primera subida**: un **apunte de ejemplo** (un PDF propio en `assets/`, importado por el flujo normal desde "Probar con un apunte de ejemplo" en Inicio y Biblioteca vacías, con `ArchivosPdf.copiarAsset` y `RepositorioApuntes.importarEjemplo()`), para que el revisor y el video no vean el feed vacío; las instrucciones en "Acceso a la app" de Play Console; y la aclaración de que ApunteScroll no está afiliada a Instagram ni a X en un "Acerca de" dentro de la app. | La prueba cerrada está abierta con 12+ testers. |
+| **P1. Publicación (prueba)** | Clave de subida, activar R8 en la versión release (y probarla con un PDF digital y uno escaneado), pantalla de licencias de código abierto, política de privacidad (y su URL en la app, `url_privacidad`), ficha, formularios de Play Console, declaración y video, prueba cerrada. Además, **antes de la primera subida**: un **apunte de ejemplo** (un PDF propio en `assets/`, importado por el flujo normal desde "Probar con un apunte de ejemplo" en Inicio y Biblioteca vacías, con `ArchivosPdf.copiarAsset` y `RepositorioApuntes.importarEjemplo()`), para que el revisor y el video no vean el feed vacío; las instrucciones en "Acceso a la app" de Play Console; y la aclaración de que ApunteScroll no está afiliada a Instagram ni a X en un "Acerca de" dentro de la app. **Hecho (parte local)**: ver "P1: qué quedó hecho" abajo. | La prueba cerrada está abierta con 12+ testers. |
 | **F4. Repaso y preguntas** | Leitner, mezcla del feed, preguntas manuales y automáticas, "Estás al día". | Las tarjetas que marcas vuelven en las fechas correctas. |
 | **F5. Racha y estadísticas** | Registro diario, metas, perfil, gráfico. Las intercepciones se cuentan con `CoordinadorIntercepcion.alInterceptar` (solo los lanzamientos que no son reintentos, sin repetir la misma red dentro de 3 s). Guardarlas cambia lo que guarda la intercepción: subir `VERSION_AVISO` a 2, actualizar el aviso y la política, y revisar la declaración. | La racha y el progreso por materia se ven bien después de unos días de uso. |
 | **F6. Pulido** | Editar tarjetas (corregir OCR), copia de seguridad (exportar e importar un .zip), modo oscuro, ícono final. | — |
@@ -533,6 +536,53 @@ Cada fase termina con una versión que se puede instalar y probar en la S23.
 
 **MVP = F0 a F3**: ya reemplaza a Instagram y X con tus apuntes. F4 y F5 se hacen mientras
 corre la prueba cerrada.
+
+### P1: qué quedó hecho
+
+- **R8** en el release (`isMinifyEnabled` e `isShrinkResources`): sin advertencias ni
+  `missing_rules.txt`; el APK pasó de 20,1 MB a 8,6 MB. Las reglas propias son pocas
+  (`proguard-rules.pro`): las librerías traen las suyas. Falta probarlo en la S23 (sección 14).
+- **Firma**: `signingConfig` "subida" que lee `keystore.properties` (en la raíz, ignorado por git)
+  solo si existe; si no, el release sale sin firmar. Probado con la clave de debug. La clave no se
+  creó: los pasos están en el README ("Firmar para Google Play").
+- **Licencias de código abierto** (Ajustes > Acerca de): lista generada de la caché de Gradle
+  (`tools/licencias/generar.py` → `assets/licencias/`), con versión y licencia de cada librería
+  del release (también las transitivas, como PdfBox y Bouncy Castle), los textos de Apache 2.0 y
+  de Bouncy Castle, enlaces a los términos de Google (Play services, ML Kit) y los avisos de
+  terceros que traen adentro los AAR de Google. Sin plugins: el oss-licenses de Google agrega una
+  activity con AppCompat y textos en inglés, y AboutLibraries un plugin más; alcanza con un
+  generador propio, y `LicenciasTest` avisa si la lista queda vieja.
+- **Acerca de**: versión, qué es, qué pasa con los datos, la aclaración de marcas (no afiliada a
+  Instagram, Meta, X ni Twitter) y los enlaces a la política y a las licencias.
+- **Política de privacidad** en `docs/privacidad.md` (más `docs/_config.yml`), con lo mismo que
+  el aviso y lo que envía ML Kit; `url_privacidad` ya tiene la URL.
+- **Apunte de ejemplo**: `assets/apunte-ejemplo.pdf` (3 páginas, "Cómo estudiar mejor", con 7
+  títulos numerados), generado por `tools/apunte-ejemplo/generar.py`. "Probar con un apunte de
+  ejemplo" en Inicio vacío y Biblioteca vacía lo importa en la materia "Ejemplo" (💡, ámbar) por el
+  flujo normal; no se importa dos veces (título + candado). `ApunteEjemploTest` lo pasa por el
+  armado.
+- **Borradores para Play Console** en `docs/play/` (no se publican): ficha, formularios (seguridad
+  de los datos, clasificación, público, anuncios, declaración de accesibilidad con el motivo),
+  acceso a la app y guion del video.
+
+### P1: qué falta (solo lo puedes hacer tú)
+
+1. Probar el **release** en la S23 (README, "Probar el release en la S23") y anotar el resultado en
+   la sección 14.
+2. Crear la **clave de subida** con `keytool`, guardarla fuera del repo con copia de seguridad, y
+   crear `keystore.properties` (README, "Firmar para Google Play").
+3. Completar `[CORREO DE CONTACTO]` en `docs/privacidad.md` (y revisar la fecha de vigencia), y
+   **activar GitHub Pages** (Settings > Pages > rama `main`, carpeta `/docs`). Comprobar que
+   `https://pdpuntillo.github.io/ApunteScroll/privacidad` abre.
+4. Crear la **cuenta personal** de Google Play (US$25), verificar identidad y dispositivo, y
+   declararte no comerciante (10.1, 10.5).
+5. Crear la app en Play Console, completar la ficha (con ícono, gráfico destacado y capturas con
+   el apunte de ejemplo) y los formularios con los borradores de `docs/play/`, revisando antes las
+   páginas de Google, que cambian.
+6. Grabar el **video** (`docs/play/video-declaracion.md`), subirlo a YouTube como no listado y
+   cargar la declaración de accesibilidad.
+7. `bundleRelease`, subir el `.aab` a la **prueba interna**, probarla, y después abrir la **prueba
+   cerrada** con los testers (10.4, 10.6).
 
 ### Qué tienes que hacer tú (en paralelo)
 
@@ -580,7 +630,8 @@ corre la prueba cerrada.
 | Cada intercepción relee todas las tarjetas (hoy unas 3500) en un `FeedViewModel` nuevo. | Se mide el tiempo hasta la primera tarjeta ("Displayed"); si pasa de ~500 ms, se cachea la última lectura en el Contenedor. |
 | `noHistory` cierra el feed con la pantalla apagada (no es lo esperado en AOSP). | El progreso queda guardado; solo se reinicia la cuenta de 5 s. |
 | La pausa contra bucles deja 30 s libres si un fabricante devuelve la red arriba una y otra vez. | Solo cuenta sin otra app en el medio y con la pantalla visible menos de 1 s, y se avisa en Inicio. No es una medida antitrampa: el servicio siempre se puede apagar. |
-| El revisor o el video ven el feed vacío. | La puerta deja entrar con meta 0. En P1, el apunte de ejemplo y las instrucciones. |
+| El revisor o el video ven el feed vacío. | La puerta deja entrar con meta 0. "Probar con un apunte de ejemplo" en Inicio y Biblioteca vacías, y las instrucciones de `docs/play/acceso-app.md`. |
+| R8 saca algo que se usa por reflexión y el release falla donde el debug anda. | Las librerías traen sus reglas y el build no deja advertencias; igual, prueba del release en la S23 antes de cada subida, y `mapping.txt` para leer los errores. |
 | Se renombra `ServicioIntercepcion` después de publicar: se apagaría en todos los teléfonos. | Comentario en el manifiesto y una prueba de política que lo nombra. |
 | La notificación de Android de las 24 h asusta al usuario. | Se anticipa en el aviso. |
 | Compartir hacia Instagram desde la galería intercepta. | Se acepta. La única salida sería leer la clase de la ventana, que cambia el aviso y la declaración. |
@@ -594,6 +645,9 @@ corre la prueba cerrada.
 - Rearmar las tarjetas al cambiar el largo en Ajustes (hoy vale solo para los PDFs nuevos); el
   progreso de las tarjetas se perdería casi todo, así que pediría confirmación.
 - Reclutar testers (10.6).
+- **P1 en la S23**: probar la versión release (con R8) según el README ("Probar el release en la
+  S23"): apunte de ejemplo, un PDF digital y uno escaneado, Acerca de y licencias, y el escenario
+  37 de la intercepción. Anotar acá si algo falla solo en release.
 - **F3 en la S23**: correr los escenarios de "Probar la intercepción" (README) y anotar acá cada
   resultado, en especial la **calibración** (cada cuánto mandan eventos Instagram y X por dentro,
   y qué paquetes de One UI hay que sumar a `ClasificadorPaquetes.TRANSITORIOS`; decide
@@ -626,3 +680,13 @@ corre la prueba cerrada.
 - [Compatibilidad con páginas de 16 KB](https://developer.android.com/guide/practices/page-sizes)
 - [Restricciones para abrir actividades desde segundo plano](https://developer.android.com/guide/components/activities/background-starts)
 - [Verificación de desarrolladores de Android](https://developer.android.com/blog/posts/android-developer-verification-rolling-out-to-all-developers-on-play-console-and-android-developer-console)
+
+Consultadas el 1/12/2026 para los borradores de P1 (`docs/play/`):
+
+- [Formulario de Seguridad de los datos](https://support.google.com/googleplay/android-developer/answer/10787469)
+- [Divulgación de datos de ML Kit en Android](https://developers.google.com/ml-kit/android-data-disclosure) (modificada el 14/5/2025)
+- [Política de Datos del usuario](https://support.google.com/googleplay/android-developer/answer/10144311)
+- [Política de metadatos](https://support.google.com/googleplay/android-developer/answer/9898842)
+- [Crear la ficha de la tienda](https://support.google.com/googleplay/android-developer/answer/9859152)
+- [Acceso a la app para la revisión](https://support.google.com/googleplay/android-developer/answer/15748846)
+- [Público objetivo y contenido](https://support.google.com/googleplay/android-developer/answer/9867159)

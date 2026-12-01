@@ -46,8 +46,9 @@ import com.apuntescroll.ui.pantallas.EstadoVacio
 /** Tipos de archivo que se pueden importar. */
 val TIPOS_PDF = arrayOf("application/pdf")
 
+/** La Biblioteca. Vacía, ofrece importar un PDF, el apunte de ejemplo ([alProbarEjemplo], P1) o crear una materia. */
 @Composable
-fun PantallaBiblioteca(viewModel: BibliotecaViewModel, alAbrirMateria: (Long) -> Unit) {
+fun PantallaBiblioteca(viewModel: BibliotecaViewModel, alAbrirMateria: (Long) -> Unit, alProbarEjemplo: () -> Unit) {
     val materias by viewModel.materias.collectAsStateWithLifecycle()
     val paso by viewModel.paso.collectAsStateWithLifecycle()
     var creandoMateria by rememberSaveable { mutableStateOf(false) }
@@ -94,6 +95,9 @@ fun PantallaBiblioteca(viewModel: BibliotecaViewModel, alAbrirMateria: (Long) ->
             ) {
                 Button(onClick = { elegirPdfs.launch(TIPOS_PDF) }, modifier = Modifier.padding(top = 24.dp)) {
                     Text(stringResource(R.string.importar_pdf))
+                }
+                TextButton(onClick = alProbarEjemplo) {
+                    Text(stringResource(R.string.ejemplo_probar))
                 }
                 TextButton(onClick = { creandoMateria = true }) {
                     Text(stringResource(R.string.materia_crear_sin_pdf))

@@ -10,7 +10,10 @@ Instagram y X. Cuando abres una de esas redes, ApunteScroll la tapa y te muestra
   envía diagnósticos a Google; ver PLAN.md, sección 10.)
 
 Estado: **F3 (intercepción)**, implementada; F0 a F2 están probadas en una Galaxy S23 y F3
-espera su prueba manual (ver "Probar la intercepción"). Se crean materias, se importan PDFs, se
+espera su prueba manual (ver "Probar la intercepción"). De **P1 (publicación)** está hecha la parte
+local: R8 en el release, firma con la clave de subida (sin la clave), licencias, "Acerca de",
+política de privacidad, apunte de ejemplo y borradores para Play Console (ver "Publicar en Google
+Play"). Se crean materias, se importan PDFs, se
 procesan en segundo plano (texto + OCR) y sus tarjetas se scrollean en Inicio en dos estilos:
 Hilo (una tarjeta por publicación) y Carrusel (una sección por publicación, con historias por
 materia), con "lo sé", guardar y el hilo completo de cada sección. Con el servicio de
@@ -61,7 +64,7 @@ $env:JAVA_HOME = "$env:LOCALAPPDATA\Android\jdk-17"
 ```
 
 ```powershell
-.\gradlew.bat assembleDebug testDebugUnitTest lintDebug
+.\gradlew.bat assembleDebug testDebugUnitTest lintDebug assembleRelease
 ```
 
 El APK queda en `app\build\outputs\apk\debug\app-debug.apk`. Para instalarlo en un teléfono
@@ -102,9 +105,14 @@ app/src/main/java/com/apuntescroll/
 │   ├── reglas/          clasificación, reglas, freno, motor, pase y estados (Kotlin puro, con pruebas)
 │   └── ui/              pantalla interceptada, aviso y consentimiento, tarjeta de Inicio, Ajustes > Redes
 └── ui/                  MainActivity, navegación, biblioteca, feed, pantallas y tema
+app/src/main/assets/     apunte de ejemplo (apunte-ejemplo.pdf) y licencias (licencias/)
 app/src/debug/           manifiesto solo de debug (la red de prueba)
-app/src/test/            pruebas locales (JUnit) de dominio/, feed/, intercepcion/ y del rearmado
+app/src/test/            pruebas locales (JUnit) de dominio/, feed/, intercepcion/, del rearmado,
+                         del apunte de ejemplo y de la lista de licencias
 app/schemas/             esquemas de la base (Room), para las migraciones
+tools/apunte-ejemplo/    texto y generador del apunte de ejemplo (Python, sin librerías)
+tools/licencias/         generador de la lista de licencias (Python, lee la caché de Gradle)
+docs/                    política de privacidad (GitHub Pages) y borradores para Play Console (play/)
 ```
 
 Si se cambia el armado de tarjetas (`dominio/`), hay que subir `ArmadorTarjetas.VERSION`: al
@@ -192,16 +200,8 @@ aparecer "retrieve window content". La tarea interceptada no tiene que aparecer 
 `ADVANCED_PROTECTION` tiene que decir `granted=true`. `$pid` es una variable reservada de
 PowerShell: por eso `$proc`.)
 
-**Versión release** (escenario 37). `assembleRelease` genera un APK sin firmar hasta P1, que trae
-la clave de subida; para probarlo, se firma con la clave de debug de esta PC:
-
-```powershell
-.\gradlew.bat assembleRelease
-$bt = "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.1.0"
-& "$bt\apksigner.bat" sign --ks "$env:USERPROFILE\.android\debug.keystore" --ks-pass pass:android --key-pass pass:android --out app\build\outputs\apk\release\app-release-prueba.apk app\build\outputs\apk\release\app-release-unsigned.apk
-& $adb install -r app\build\outputs\apk\release\app-release-prueba.apk
-& $adb logcat -s Intercepcion:D
-```
+**Versión release** (escenario 37): se instala como dice "Probar el release" (más abajo) y se
+mira `& $adb logcat -s Intercepcion:D`.
 
 ### Escenarios
 
@@ -261,3 +261,143 @@ Anotar el resultado de cada uno en PLAN.md, sección 14.
   ejecuta en segundo plano" (la app lo avisa).
 - Quien instala el APK a mano (no desde Google Play) en Android 13 o más tiene que "Permitir
   ajustes restringidos" antes de poder activar el servicio.
+
+---
+
+## Publicar en Google Play (P1)
+
+Lo que falta y solo puede hacer el usuario está en PLAN.md, sección 11 (P1).
+
+### Versión release (R8)
+
+El release se arma con R8 (`isMinifyEnabled` e `isShrinkResources`): el APK pasó de unos 20 MB a
+unos 8,6 MB. Las reglas propias están en `app/proguard-rules.pro`; las de Room, WorkManager,
+kotlinx.serialization, ML Kit y PdfBox vienen con cada librería, y las activities y el servicio de
+accesibilidad los conserva AAPT. Después de cambiar dependencias, `assembleRelease` tiene que
+seguir sin advertencias de R8 y sin `app\build\outputs\mapping\release\missing_rules.txt`.
+`mapping.txt` (en la misma carpeta) sirve para leer los errores del release; el `.aab` lo lleva
+adentro y Play Console lo usa solo.
+
+### Probar el release en la S23
+
+R8 puede sacar algo que solo se usa por reflexión, y eso no lo ven las pruebas locales: hay que
+probar el release en el teléfono antes de cada subida. Sin `keystore.properties`, el APK sale sin
+firmar y se firma con la clave de debug de esta PC (con la clave de subida, ver abajo, sale ya
+firmado como `app-release.apk`):
+
+```powershell
+.\gradlew.bat assembleRelease
+$bt = "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.1.0"
+& "$bt\apksigner.bat" sign --ks "$env:USERPROFILE\.android\debug.keystore" --ks-pass pass:android --key-pass pass:android --out app\build\outputs\apk\release\app-release-prueba.apk app\build\outputs\apk\release\app-release-unsigned.apk
+& $adb uninstall com.apuntescroll
+& $adb install app\build\outputs\apk\release\app-release-prueba.apk
+& $adb logcat -c
+& $adb logcat *:E AndroidRuntime:E
+```
+
+(Desinstalar no es obligatorio, porque debug y release tienen el mismo paquete y aquí la misma
+clave, pero así se ve Inicio vacío como lo ve el revisor. Borra los apuntes de la debug.)
+
+1. **Apunte de ejemplo**: Inicio vacío > "Probar con un apunte de ejemplo". En unos segundos
+   aparecen las tarjetas de "Cómo estudiar mejor (ejemplo)", con sus 7 secciones; el Hilo, el
+   Carrusel, "Lo sé", guardar, el hilo de una sección y "p. 2" (la página original) funcionan.
+   Borrar la materia "Ejemplo" desde la Biblioteca y tocar el botón dos veces seguidas: se importa
+   una sola vez.
+2. **PDF digital**: importar el de 65 páginas de la prueba de F1 a una materia nueva. Que pase por
+   "Leyendo páginas" y "Armando tarjetas" y quede con unas 423 tarjetas, como en debug.
+3. **PDF escaneado**: importar el libro de 176 páginas. Que se lea con OCR (la primera vez, el
+   modelo se descarga: con internet) y quede con unas 3102 tarjetas. Reintentar en un PDF en
+   error, si aparece, sigue desde donde quedó.
+4. **Navegación**: cambiar de pestaña con un hilo abierto, rotar, volver; Ajustes > Acerca de >
+   Licencias de código abierto > abrir la Apache 2.0, una licencia de Google (abre el navegador) y
+   "Avisos de componentes de Google"; la política de privacidad (abre el navegador; hasta que se
+   active GitHub Pages da 404).
+5. **Intercepción**: el escenario 37 (más arriba) y un pase completo con Instagram.
+6. **Cerrar la app a la fuerza** (`& $adb shell am force-stop com.apuntescroll`) mientras procesa un
+   PDF y volver a abrirla: el worker sigue.
+
+Si algo falla solo en release, el error de `logcat` viene ofuscado: se traduce con
+`retrace` (en `cmdline-tools\latest\bin`) y `mapping.txt`. La regla que falte va en
+`proguard-rules.pro`, con un comentario de por qué.
+
+### Firmar para Google Play (clave de subida)
+
+Google firma la versión final (Play App Signing); nosotros firmamos cada subida con una **clave de
+subida** propia. Si se pierde, Google la puede cambiar, pero tarda: hay que guardarla bien.
+
+1. Crear la clave **fuera del repo** (por ejemplo, en `%USERPROFILE%\claves`), con el `keytool`
+   del JDK. Pide una contraseña (en PKCS12, la del almacén y la de la clave son la misma) y los
+   datos del certificado (alcanza con el nombre):
+
+   ```powershell
+   New-Item -ItemType Directory -Force "$env:USERPROFILE\claves"
+   & "$env:LOCALAPPDATA\Android\jdk-17\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\claves\apuntescroll-subida.jks" -alias subida -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+2. **Copia de seguridad**: el `.jks` y la contraseña, en dos lugares distintos fuera de la PC (por
+   ejemplo, un gestor de contraseñas y un pendrive o una nube personal). Nunca en el repositorio:
+   `.gitignore` ya ignora `*.jks`, `*.keystore` y `keystore.properties`.
+3. Crear `keystore.properties` en la raíz del repo (no se sube), con barras `/` en la ruta:
+
+   ```properties
+   storeFile=C:/Users/<usuario>/claves/apuntescroll-subida.jks
+   storePassword=<contraseña>
+   keyAlias=subida
+   keyPassword=<contraseña>
+   ```
+
+   Si el archivo existe, `app/build.gradle.kts` firma el release con esa clave (y falla con un
+   mensaje claro si falta un dato); si no existe, el release sale sin firmar, como antes.
+4. Armar el bundle para subir:
+
+   ```powershell
+   .\gradlew.bat bundleRelease
+   ```
+
+   Queda en `app\build\outputs\bundle\release\app-release.aab`. Antes de cada subida, subir
+   `versionCode` (y `versionName`) en `app/build.gradle.kts`.
+
+### Apunte de ejemplo
+
+`app/src/main/assets/apunte-ejemplo.pdf` (3 páginas) se genera desde
+`tools/apunte-ejemplo/apunte-ejemplo.txt` con un script que escribe el PDF a mano (Helvetica
+estándar, WinAnsi para los acentos):
+
+```powershell
+python tools\apunte-ejemplo\generar.py
+```
+
+`ApunteEjemploTest` falla si el PDF no está al día con el texto, y comprueba que el armado lo
+convierta en una sección por título, sin el encabezado ni el pie. Si se cambia el título
+(`RepositorioApuntes.TITULO_EJEMPLO`), los que ya lo tenían lo podrían importar dos veces.
+
+### Licencias de código abierto
+
+Ajustes > Acerca de > Licencias muestra `app/src/main/assets/licencias/`. La lista
+(`dependencias.tsv`) y los avisos de los componentes de Google (`avisos-google.txt`, lo mismo que
+junta el plugin oss-licenses) se generan con:
+
+```powershell
+python tools\licencias\generar.py
+```
+
+(con `JAVA_HOME` configurado y después de compilar, porque lee la caché de Gradle). Hay que
+correrlo después de cambiar dependencias o versiones: `LicenciasTest` falla si una dependencia de
+`app/build.gradle.kts` no está en la lista o tiene otra versión. Los textos de las licencias
+(`apache-2.0.txt`, `bouncy-castle.txt`) están escritos aparte y no cambian.
+
+### Política de privacidad (GitHub Pages)
+
+`docs/privacidad.md` se publica en `https://pdpuntillo.github.io/ApunteScroll/privacidad` cuando se
+activa GitHub Pages en el repo: Settings > Pages > "Deploy from a branch", rama `main`, carpeta
+`/docs` (el repo tiene que ser público, o la cuenta tener un plan que permita Pages en privados).
+`docs/_config.yml` deja afuera `docs/play/`. Antes de publicarla hay que completar
+`[CORREO DE CONTACTO]`. La app la enlaza con `url_privacidad` (strings.xml): en el aviso de
+accesibilidad, en Ajustes > Redes y en Acerca de. Si cambia lo que guarda la app, se actualiza la
+política junto con el aviso (`VERSION_AVISO`).
+
+### Borradores para Play Console
+
+En `docs/play/`: la ficha (`ficha.md`), las respuestas de los formularios (`formularios.md`), las
+instrucciones de "Acceso a la app" para el revisor (`acceso-app.md`) y el guion del video de la
+declaración de accesibilidad (`video-declaracion.md`).

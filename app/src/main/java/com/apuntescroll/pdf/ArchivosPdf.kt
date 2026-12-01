@@ -8,6 +8,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.UUID
 
 /**
@@ -22,13 +23,21 @@ class ArchivosPdf(private val context: Context) {
     fun archivo(nombre: String): File = File(carpeta, nombre)
 
     /** Copia el PDF de [uri] y devuelve el nombre del archivo nuevo. */
-    suspend fun copiar(uri: Uri): String = withContext(Dispatchers.IO) {
+    suspend fun copiar(uri: Uri): String = copiarDesde {
+        context.contentResolver.openInputStream(uri) ?: throw IOException("No se pudo abrir el archivo elegido")
+    }
+
+    /**
+     * Copia el PDF [nombreAsset] de los assets de la app (el apunte de ejemplo, [ASSET_EJEMPLO]) y
+     * devuelve el nombre del archivo nuevo. Desde ahí sigue el flujo de cualquier PDF importado.
+     */
+    suspend fun copiarAsset(nombreAsset: String): String = copiarDesde { context.assets.open(nombreAsset) }
+
+    private suspend fun copiarDesde(abrir: () -> InputStream): String = withContext(Dispatchers.IO) {
         val nombre = "${UUID.randomUUID()}.pdf"
         val destino = archivo(nombre)
         try {
-            val entrada = context.contentResolver.openInputStream(uri)
-                ?: throw IOException("No se pudo abrir el archivo elegido")
-            entrada.use { origen ->
+            abrir().use { origen ->
                 destino.outputStream().use { salida ->
                     // Copia por bloques, revisando si se canceló (desde una nube puede tardar).
                     val bloque = ByteArray(64 * 1024)
@@ -66,7 +75,10 @@ class ArchivosPdf(private val context: Context) {
             ?.forEach { it.delete() }
     }
 
-    private companion object {
-        const val CARPETA = "pdfs"
+    companion object {
+        private const val CARPETA = "pdfs"
+
+        /** El apunte de ejemplo (P1), generado con tools/apunte-ejemplo/generar.py. */
+        const val ASSET_EJEMPLO = "apunte-ejemplo.pdf"
     }
 }

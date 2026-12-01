@@ -9,6 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
@@ -28,12 +30,16 @@ import com.apuntescroll.datos.Ajustes
 import com.apuntescroll.datos.LargoTarjeta
 import com.apuntescroll.ui.componentes.PantallaBase
 
-/** Ajustes. [seccionRedes] (F3) va arriba de "Largo de las tarjetas" y avisa con [SnackbarHostState]. */
+/**
+ * Ajustes. [seccionRedes] (F3) va arriba de "Largo de las tarjetas" y avisa con [SnackbarHostState].
+ * Al final, "Acerca de ApunteScroll" (P1), con la versión.
+ */
 @Composable
 fun PantallaAjustes(
     ajustes: Ajustes,
     modifier: Modifier = Modifier,
     seccionRedes: @Composable (SnackbarHostState) -> Unit = {},
+    alAbrirAcercaDe: () -> Unit = {},
 ) {
     val largo by ajustes.largoTarjeta.collectAsStateWithLifecycle()
     val avisos = remember { SnackbarHostState() }
@@ -70,12 +76,11 @@ fun PantallaAjustes(
                 }
             }
 
-            Text(
-                text = stringResource(R.string.ajustes_version, BuildConfig.VERSION_NAME),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            HorizontalDivider(Modifier.padding(top = 16.dp))
+            ListItem(
+                onClick = alAbrirAcercaDe,
+                supportingContent = { Text(stringResource(R.string.ajustes_version, BuildConfig.VERSION_NAME)) },
+            ) { Text(stringResource(R.string.ajustes_acerca)) }
         }
     }
 }
