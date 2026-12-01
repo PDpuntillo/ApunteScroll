@@ -22,6 +22,11 @@
     <string name="inicio_vacio">Cuando importes un PDF, sus tarjetas van a aparecer acá para scrollear.</string>
     <string name="inicio_ir_biblioteca">Ir a la Biblioteca</string>
 
+    <!-- Apunte de ejemplo (P1): solo en Inicio vacío y Biblioteca vacía -->
+    <string name="ejemplo_probar">Probar con un apunte de ejemplo</string>
+    <string name="ejemplo_ya_estaba">El apunte de ejemplo ya está en tu Biblioteca, en la materia «Ejemplo».</string>
+    <string name="ejemplo_error">No se pudo agregar el apunte de ejemplo.</string>
+
     <!-- Feed (F2) -->
     <string name="feed_lo_se">Lo sé</string>
     <string name="feed_estado_sabida">Marcada como sabida</string>
@@ -155,6 +160,29 @@
     <string name="ajustes_largo_media">Media (450 caracteres)</string>
     <string name="ajustes_largo_larga">Larga (600 caracteres)</string>
     <string name="ajustes_version">Versión %1$s</string>
+    <string name="ajustes_acerca">Acerca de ApunteScroll</string>
+
+    <!-- Acerca de (P1) -->
+    <string name="acerca_titulo">Acerca de</string>
+    <string name="acerca_version">Versión %1$s (%2$d)</string>
+    <string name="acerca_que_es">ApunteScroll convierte tus PDFs de estudio en tarjetas cortas para scrollear, con el formato de las redes sociales. Si querés, también te muestra tus apuntes cuando abrís Instagram o X.</string>
+    <string name="acerca_datos">Tus apuntes quedan en tu teléfono: la app no tiene cuentas ni servidor propio. El reconocimiento de texto de las páginas escaneadas (ML Kit, de Google) envía a Google datos de diagnóstico; la política de privacidad cuenta los detalles.</string>
+    <string name="acerca_marcas_titulo">Marcas</string>
+    <string name="acerca_marcas">ApunteScroll es una app independiente: no está afiliada a Instagram, Meta, X ni Twitter, ni cuenta con su respaldo o patrocinio. Esas marcas pertenecen a sus respectivos dueños y se nombran solo para decir con qué apps funciona.</string>
+    <string name="acerca_privacidad">Política de privacidad</string>
+    <string name="acerca_privacidad_detalle">Qué datos usa la app y qué pasa con ellos</string>
+    <string name="acerca_licencias">Licencias de código abierto</string>
+    <string name="acerca_licencias_detalle">Las librerías que usa ApunteScroll</string>
+    <string name="acerca_sin_navegador">No se pudo abrir el navegador.</string>
+
+    <!-- Licencias de código abierto (P1). La lista sale de assets/licencias (tools/licencias/generar.py). -->
+    <string name="licencias_titulo">Licencias de código abierto</string>
+    <string name="licencias_explicacion">ApunteScroll está hecha con estas librerías. Tocá una para leer su licencia.</string>
+    <string name="licencias_detalle">%1$s · %2$s\n%3$s</string>
+    <string name="licencias_avisos_google">Avisos de componentes de Google</string>
+    <string name="licencias_avisos_google_detalle">Licencias de terceros incluidas en Google Play services, ML Kit y Firebase</string>
+    <string name="licencias_ver_en_la_web">Ver en la web</string>
+    <string name="licencias_error">No se pudo abrir la lista de licencias.</string>
 
     <!-- Intercepción (F3): servicio. Lo que muestra Accesibilidad de Android. -->
     <string name="servicio_nombre">ApunteScroll</string>
@@ -192,8 +220,8 @@
     <string name="aviso_toast_listo">Listo: la próxima vez que abras Instagram o X vas a ver tus apuntes.</string>
     <string name="aviso_toast_apagado">Apagamos el servicio de ApunteScroll. Lo podés activar cuando quieras desde Ajustes.</string>
     <string name="abrir_ajustes_fallo">No se pudo abrir Ajustes en este teléfono. Buscá «Accesibilidad» en Ajustes.</string>
-    <!-- Se completa en P1 (docs/privacidad.md con GitHub Pages). Vacío: el enlace no se muestra. -->
-    <string name="url_privacidad" translatable="false" />
+    <!-- docs/privacidad.md publicada con GitHub Pages (P1). Vacío: el enlace no se muestra. -->
+    <string name="url_privacidad" translatable="false">https://pdpuntillo.github.io/ApunteScroll/privacidad</string>
 
     <!-- Pantalla interceptada -->
     <string name="intercepcion_motivo_abrio">Abriste %1$s: primero, tus apuntes.</string>

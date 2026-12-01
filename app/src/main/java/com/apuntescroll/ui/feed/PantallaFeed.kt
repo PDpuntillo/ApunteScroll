@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,13 +43,15 @@ import kotlinx.coroutines.launch
 
 /**
  * Inicio: el feed de tarjetas con la piel elegida (F2). [cabecera] va arriba del feed (el aviso de
- * la intercepción, F3) y [pie], al final de la lista y debajo del estado vacío.
+ * la intercepción, F3) y [pie], al final de la lista y debajo del estado vacío. El estado vacío
+ * ofrece el apunte de ejemplo ([alProbarEjemplo], P1).
  */
 @Composable
 fun PantallaFeed(
     viewModel: FeedViewModel,
     alAbrirHilo: (seccionId: Long, tarjetaId: Long) -> Unit,
     alIrABiblioteca: () -> Unit,
+    alProbarEjemplo: () -> Unit,
     cabecera: @Composable () -> Unit = {},
     pie: @Composable () -> Unit = {},
 ) {
@@ -99,6 +102,9 @@ fun PantallaFeed(
                 EstadoVacio(R.string.inicio_titulo, R.string.inicio_vacio, m) {
                     Button(onClick = alIrABiblioteca, modifier = Modifier.padding(top = 24.dp)) {
                         Text(stringResource(R.string.inicio_ir_biblioteca))
+                    }
+                    TextButton(onClick = alProbarEjemplo) {
+                        Text(stringResource(R.string.ejemplo_probar))
                     }
                     pie()
                 }

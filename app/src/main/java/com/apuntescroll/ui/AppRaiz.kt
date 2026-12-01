@@ -35,6 +35,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.apuntescroll.ApunteScrollApp
 import com.apuntescroll.R
+import com.apuntescroll.datos.ResultadoEjemplo
 import com.apuntescroll.intercepcion.abrirAccesibilidad
 import com.apuntescroll.intercepcion.abrirUrl
 import com.apuntescroll.intercepcion.reglas.EstadoServicio
@@ -42,6 +43,9 @@ import com.apuntescroll.intercepcion.ui.AccesoIntercepcion
 import com.apuntescroll.intercepcion.ui.AvisoIntercepcion
 import com.apuntescroll.intercepcion.ui.PantallaAviso
 import com.apuntescroll.intercepcion.ui.SeccionRedes
+import com.apuntescroll.ui.acerca.PantallaAcercaDe
+import com.apuntescroll.ui.acerca.PantallaLicencias
+import com.apuntescroll.ui.acerca.PantallaTextoLicencia
 import com.apuntescroll.ui.biblioteca.BibliotecaViewModel
 import com.apuntescroll.ui.biblioteca.DocumentoViewModel
 import com.apuntescroll.ui.biblioteca.MateriaViewModel
@@ -55,28 +59,35 @@ import com.apuntescroll.ui.feed.HiloViewModel
 import com.apuntescroll.ui.feed.OpcionesFeed
 import com.apuntescroll.ui.feed.PantallaFeed
 import com.apuntescroll.ui.feed.PantallaHilo
+import com.apuntescroll.ui.navegacion.GrafoAjustes
 import com.apuntescroll.ui.navegacion.GrafoBiblioteca
 import com.apuntescroll.ui.navegacion.GrafoInicio
 import com.apuntescroll.ui.navegacion.RutaHilo
+import com.apuntescroll.ui.navegacion.RutaAcercaDe
 import com.apuntescroll.ui.navegacion.RutaAjustes
 import com.apuntescroll.ui.navegacion.RutaAvisoIntercepcion
 import com.apuntescroll.ui.navegacion.RutaBiblioteca
 import com.apuntescroll.ui.navegacion.RutaDocumento
 import com.apuntescroll.ui.navegacion.RutaInicio
+import com.apuntescroll.ui.navegacion.RutaLicencias
 import com.apuntescroll.ui.navegacion.RutaMateria
 import com.apuntescroll.ui.navegacion.RutaPagina
 import com.apuntescroll.ui.navegacion.RutaPerfil
+import com.apuntescroll.ui.navegacion.RutaTextoLicencia
 import com.apuntescroll.ui.navegacion.siEstaActiva
 import com.apuntescroll.ui.pantallas.PantallaAjustes
 import com.apuntescroll.ui.pantallas.PantallaPerfil
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Las cuatro secciones de la barra de abajo, con la ruta (o grafo) de cada una. */
 enum class Seccion(@StringRes val etiqueta: Int, @DrawableRes val icono: Int, val ruta: Any) {
     INICIO(R.string.nav_inicio, R.drawable.ic_inicio, GrafoInicio),
     BIBLIOTECA(R.string.nav_biblioteca, R.drawable.ic_biblioteca, GrafoBiblioteca),
     PERFIL(R.string.nav_perfil, R.drawable.ic_perfil, RutaPerfil),
-    AJUSTES(R.string.nav_ajustes, R.drawable.ic_ajustes, RutaAjustes),
+    AJUSTES(R.string.nav_ajustes, R.drawable.ic_ajustes, GrafoAjustes),
 }
 
 /**
@@ -92,6 +103,7 @@ fun AppRaiz(app: ApunteScrollApp, destinoPedido: StateFlow<Destino?>, alAtender:
     val entrada by nav.currentBackStackEntryAsState()
     val destino = entrada?.destination
     val abrirAviso = { nav.navigate(RutaAvisoIntercepcion) { launchSingleTop = true } }
+    val alProbarEjemplo = { probarEjemplo(app) }
 
     // El NavHost está dentro del Scaffold y arma su grafo recién al medirse: hasta que haya una
     // entrada en la pila, navegar fallaría.
@@ -100,7 +112,11 @@ fun AppRaiz(app: ApunteScrollApp, destinoPedido: StateFlow<Destino?>, alAtender:
         val d = pedido ?: return@LaunchedEffect
         if (entrada == null) return@LaunchedEffect
         when (d) {
-            Destino.AJUSTES_REDES -> irASeccion(nav, Seccion.AJUSTES, yaElegida = false)
+            Destino.AJUSTES_REDES -> {
+                irASeccion(nav, Seccion.AJUSTES, yaElegida = false)
+                // Si se había dejado abierto "Acerca de" (o las licencias), volver a Ajustes.
+                nav.popBackStack(RutaAjustes, inclusive = false)
+            }
             Destino.BIBLIOTECA -> irASeccion(nav, Seccion.BIBLIOTECA, yaElegida = false)
             Destino.AVISO -> abrirAviso()
         }
@@ -148,6 +164,7 @@ fun AppRaiz(app: ApunteScrollApp, destinoPedido: StateFlow<Destino?>, alAtender:
                         viewModel = viewModel { feedViewModel(app) },
                         alAbrirHilo = { seccionId, tarjetaId -> e.siEstaActiva { nav.navigate(RutaHilo(seccionId, tarjetaId)) } },
                         alIrABiblioteca = { irASeccion(nav, Seccion.BIBLIOTECA, yaElegida = false) },
+                        alProbarEjemplo = alProbarEjemplo,
                         cabecera = { AvisoIntercepcion(contenedor, alAbrirAviso = { e.siEstaActiva { abrirAviso() } }) },
                         pie = { AccesoIntercepcion(contenedor, alAbrirAviso = { e.siEstaActiva { abrirAviso() } }) },
                     )
@@ -173,6 +190,7 @@ fun AppRaiz(app: ApunteScrollApp, destinoPedido: StateFlow<Destino?>, alAtender:
                     PantallaBiblioteca(
                         viewModel = viewModel { BibliotecaViewModel(contenedor.repositorio, app.alcance) },
                         alAbrirMateria = { id -> e.siEstaActiva { nav.navigate(RutaMateria(id)) } },
+                        alProbarEjemplo = alProbarEjemplo,
                     )
                 }
                 composable<RutaMateria> { e ->
@@ -202,13 +220,34 @@ fun AppRaiz(app: ApunteScrollApp, destinoPedido: StateFlow<Destino?>, alAtender:
             }
 
             composable<RutaPerfil> { PantallaPerfil() }
-            composable<RutaAjustes> { e ->
-                PantallaAjustes(
-                    ajustes = contenedor.ajustes,
-                    seccionRedes = { avisos ->
-                        SeccionRedes(contenedor, avisos, alAbrirAviso = { e.siEstaActiva { abrirAviso() } })
-                    },
-                )
+            navigation<GrafoAjustes>(startDestination = RutaAjustes) {
+                composable<RutaAjustes> { e ->
+                    PantallaAjustes(
+                        ajustes = contenedor.ajustes,
+                        seccionRedes = { avisos ->
+                            SeccionRedes(contenedor, avisos, alAbrirAviso = { e.siEstaActiva { abrirAviso() } })
+                        },
+                        alAbrirAcercaDe = { e.siEstaActiva { nav.navigate(RutaAcercaDe) } },
+                    )
+                }
+                composable<RutaAcercaDe> { e ->
+                    PantallaAcercaDe(
+                        alVolver = dropUnlessResumed { nav.popBackStack() },
+                        alAbrirLicencias = { e.siEstaActiva { nav.navigate(RutaLicencias) } },
+                    )
+                }
+                composable<RutaLicencias> { e ->
+                    PantallaLicencias(
+                        alVolver = dropUnlessResumed { nav.popBackStack() },
+                        alAbrirTexto = { id -> e.siEstaActiva { nav.navigate(RutaTextoLicencia(id)) } },
+                    )
+                }
+                composable<RutaTextoLicencia> { e ->
+                    PantallaTextoLicencia(
+                        id = e.toRoute<RutaTextoLicencia>().id,
+                        alVolver = dropUnlessResumed { nav.popBackStack() },
+                    )
+                }
             }
 
             // El aviso de la intercepción (F3): pantalla propia, sin la barra de abajo.
@@ -277,6 +316,21 @@ private fun rechazarAviso(app: ApunteScrollApp, context: Context) {
     }
 }
 
+/**
+ * "Probar con un apunte de ejemplo" (Inicio y Biblioteca vacías). Corre en el alcance de la app:
+ * termina aunque se cambie de pantalla. Si salió bien no avisa nada: el PDF aparece procesándose.
+ */
+private fun probarEjemplo(app: ApunteScrollApp) {
+    app.alcance.launch {
+        val aviso = when (app.contenedor.repositorio.importarEjemplo()) {
+            ResultadoEjemplo.IMPORTADO -> return@launch
+            ResultadoEjemplo.YA_ESTABA -> R.string.ejemplo_ya_estaba
+            ResultadoEjemplo.ERROR -> R.string.ejemplo_error
+        }
+        withContext(Dispatchers.Main) { Toast.makeText(app, aviso, Toast.LENGTH_LONG).show() }
+    }
+}
+
 private fun paginaViewModel(app: ApunteScrollApp, ruta: RutaPagina) =
     PaginaViewModel(app.contenedor.repositorio, app.contenedor.archivos, app.alcance, ruta.documentoId, ruta.pagina)
 
@@ -289,6 +343,7 @@ private fun irASeccion(nav: NavHostController, seccion: Seccion, yaElegida: Bool
         when (seccion) {
             Seccion.BIBLIOTECA -> nav.popBackStack(RutaBiblioteca, inclusive = false)
             Seccion.INICIO -> nav.popBackStack(RutaInicio, inclusive = false)
+            Seccion.AJUSTES -> nav.popBackStack(RutaAjustes, inclusive = false)
             else -> Unit
         }
         return

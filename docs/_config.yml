@@ -1,0 +1,10 @@
+# GitHub Pages (Jekyll) para la política de privacidad: https://pdpuntillo.github.io/ApunteScroll/privacidad
+# Se activa en GitHub: Settings > Pages > "Deploy from a branch", rama main, carpeta /docs.
+title: ApunteScroll
+description: Tus PDFs de estudio, como un feed para scrollear.
+lang: es-AR
+theme: jekyll-theme-primer
+
+# Borradores para Play Console: quedan en el repo, pero no se publican.
+exclude:
+  - play/

@@ -35,6 +35,9 @@ interface MateriaDao {
     @Query("SELECT * FROM materias WHERE id = :id")
     suspend fun obtener(id: Long): Materia?
 
+    @Query("SELECT * FROM materias WHERE nombre = :nombre ORDER BY id LIMIT 1")
+    suspend fun porNombre(nombre: String): Materia?
+
     @Insert
     suspend fun insertar(materia: Materia): Long
 
@@ -59,6 +62,9 @@ interface DocumentoDao {
 
     @Query("SELECT * FROM documentos WHERE materiaId = :materiaId")
     suspend fun porMateria(materiaId: Long): List<Documento>
+
+    @Query("SELECT COUNT(*) FROM documentos WHERE titulo = :titulo")
+    suspend fun contarConTitulo(titulo: String): Int
 
     @Query("SELECT * FROM documentos WHERE estado IN ('PENDIENTE', 'EXTRAYENDO', 'ARMANDO')")
     suspend fun sinTerminar(): List<Documento>
